@@ -42,11 +42,13 @@ parser and evaluator:
   consistent with the "make identity visible" thesis.
 
 **2. Record, then replay.** Rather than build a program-counter interpreter with pause/resume, the
-evaluator *records*: when capture is on, after every top-level statement and after every loop
-iteration it appends a deep `cloneState(state)` to `state.trace` (capped at 60 frames; the growing
-array is stripped from each clone so frames never nest). The UI then *replays*: a transport bar
-(⏮ ◀ ▶ ⏭) under the board tabs scrubs the recorded frames, painting each through the existing
-`renderMemory`/`renderRam`.
+evaluator *records*: when capture is on, after every top-level statement, after every loop
+iteration, and inside each function body it appends a deep `cloneState(state)` to `state.trace`
+(capped at 60 frames; the growing array is stripped from each clone so frames never nest). Recording
+inside the call body is what lets the replay show a function's frame — with its locals — on the
+canvas while the call runs, then disappear when it returns (the "watch the call frame appear and
+disappear" promise of `call-and-bind`). The UI then *replays*: a transport bar (⏮ ◀ ▶ ⏭) under the
+board tabs scrubs the recorded frames, painting each through the existing `renderMemory`/`renderRam`.
 
 Record-replay was chosen over a live PC-based stepper on purpose: "watch the loop" only needs the
 *history*, and cloning already-built state is far less machinery than pausing mid-execution. If
@@ -70,4 +72,5 @@ unaffected.
   canvas are honest features, documented in the README and `docs/CURRICULUM.md`. The fidelity
   boundary (no real I/O, simulated libraries) is unchanged.
 - **Cost:** one `cloneState` per step, bounded by the 60-frame cap. `cloneState` is a JSON deep
-  clone; at this size it is invisible in the browser.
+  clone (with a BigInt tag/untag so exact ints survive the round-trip); at this size it is
+  invisible in the browser.

@@ -17,11 +17,12 @@ Options for executing learner Python in the browser:
 
 ## Decision
 
-Implement a deliberate Python **subset** (`src/engine/*`) that models heap identity and frame locals explicitly. Not CPython. Document unsupported syntax (`if`, `for`, classes, imports) as hard errors in v0.
+Implement a deliberate Python **subset** (`src/engine/*`) that models heap identity and frame locals explicitly. Not CPython. The subset has grown well past v0: `if`/`elif`/`else`, `for`/`while`/`break`/`continue`, `def`/`async def`/`await`, `import` (simulated modules), `global`, and `UnboundLocalError` are all in. The number model is faithful too — `int` is an exact BigInt, `float` keeps its decimal point, and unsupported operands raise `TypeError`. Truly unsupported constructs (`class`, `lambda`, `from`-imports, the `|` merge operator, keyword/default arguments) are still hard errors, and are labelled as "not supported in this course yet" rather than failing opaquely.
 
 ## Consequences
 
 - Visualization can show every reference edge at the moment it is created.
 - Goal checking compares normalized snapshots / predicates (LGB TreeCompare analogue).
-- Learners may hit subset gaps; README states the scope honestly.
+- The subset is kept honest by a **differential test suite** (`tests/differential/`): a corpus of snippets is run through both the simulator and real CPython and must agree on stdout and exception type. Known divergences are tracked as `drift` cases that flip to `parity` as each gap is closed.
+- Learners may hit subset gaps; README states the scope honestly, and the lessons mark where real-Python behaviour is not yet simulated.
 - We can grow the grammar level by level without shipping a full interpreter.

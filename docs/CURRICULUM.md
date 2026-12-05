@@ -200,12 +200,14 @@ step. The numpy and pandas series are the two worked references.
 ### 2.8 The step-recording hook (watch it run)
 
 The canvas is the signature feature, and the one thing a static end-state can't
-teach well is a **loop**. Rather than build a full program-counter interpreter,
-the evaluator records a *trace*: when trace capture is on, after every top-level
-statement and after every loop iteration it appends a `cloneState(state)` snapshot
-to `state.trace` (capped at `TRACE_CAP = 60` frames so a runaway `while` can't
-explode memory; the growing array is stripped out of each clone so frames never
-nest).
+teach well is a **loop** — or a **call**. Rather than build a full program-counter
+interpreter, the evaluator records a *trace*: when trace capture is on, after every
+top-level statement, after every loop iteration, and **inside each function body**
+it appends a `cloneState(state)` snapshot to `state.trace` (capped at
+`TRACE_CAP = 60` frames so a runaway `while` can't explode memory; the growing
+array is stripped out of each clone so frames never nest). Recording inside the
+call body is what lets the stepper show a function's frame (with its locals) on the
+canvas while the call runs, then disappear when it returns.
 
 - `setTraceEnabled(on)` / `isTraceEnabled()` in `evaluator.ts` toggle capture;
   the UI turns it on once at startup, so every run is scrubbable.
@@ -225,7 +227,7 @@ through it to *see* each iteration change the canvas.
 
 ## 3. The catalog (current)
 
-**78 levels across 16 series.** Series are in teaching order. `band` is the
+**88 levels across 16 series.** Series are in teaching order. `band` is the
 level's ELI band.
 
 The course now opens with **pure Python from zero** — `print`, values, names,
@@ -238,14 +240,14 @@ the aliasing and copy series that mutate lists.
 
 | Series | Title | Levels |
 |--------|-------|--------|
-| `basics` | First Steps | 8 |
+| `basics` | First Steps | 9 |
 | `flow` | Decisions | 8 |
 | `loops` | Repeating | 7 |
 | `functions` | Functions & Frames | 4 |
 | `names` | Names & Bindings | 5 |
 | `containers` | Containers in Memory | 4 |
 | `mutation` | Mutation & Methods | 4 |
-| `aliasing` | Aliasing & Copy | 4 |
+| `aliasing` | Aliasing & Copy | 5 |
 | `copy-semantics` | Copy Semantics | 3 |
 | `iterators` | Iterators & Iterables | 4 |
 | `functional` | Defaults & Functional | 4 |
@@ -253,7 +255,7 @@ the aliasing and copy series that mutate lists.
 | `pandas` | Pandas: Tables as windows over a buffer | 5 |
 | `asyncio` | Asyncio: Coroutines, Tasks & the Event Loop | 5 |
 | `threading` | Threading: Threads, Shared State & the Data Race | 5 |
-| `plotting` | Plotting & Capstone | 3 |
+| `plotting` | Plotting & Capstone | 11 |
 
 ### Foundations (from zero)
 
@@ -266,6 +268,7 @@ and repeats. The canvas is present but the story is the code, not the graph.
 | id | band | name |
 |----|------|------|
 | `hello-world` | eli5 | Hello, world |
+| `print-is-not-magic` | eli5 | Print is not magic |
 | `first-variable` | eli5 | Save a value |
 | `change-a-value` | eli5 | Change a value |
 | `do-math` | eli10 | Do some math |
@@ -309,10 +312,10 @@ learner scrubs the recorded frames with the board's transport controls (⏮ ◀ 
 
 | id | band | name |
 |----|------|------|
-| `print-is-not-magic` | eli5 | `print` is not magic |
 | `define-function` | eli10 | Define a function |
 | `call-and-bind` | eli10 | Call and bind |
 | `rebind-in-fn-is-local` | eli20 | Rebind inside a function |
+| `mutate-argument` | eli20 | Mutate the argument |
 
 **`names` — Names & Bindings**
 
@@ -350,6 +353,7 @@ learner scrubs the recorded frames with the board's transport controls (⏮ ◀ 
 | `copy-dont-alias` | eli10 | Copy, do not alias |
 | `rebind-vs-mutate` | eli15 | Rebind vs mutate |
 | `identity-is` | eli15 | Identity: `is` |
+| `equals-not-identity` | eli15 | Equal is not the same |
 
 **`copy-semantics` — Copy Semantics**
 
@@ -377,12 +381,20 @@ learner scrubs the recorded frames with the board's transport controls (⏮ ◀ 
 | `map-lazy` | eli15 | `map`: a lazy transform |
 | `filter-truthy` | eli15 | `filter`: keep what is truthy |
 
-**`plotting` — Plotting & Capstone**
+**`plotting` — Plotting & Capstone** (the full data-visualization set)
 
 | id | band | name |
 |----|------|------|
 | `plot-scatter` | eli15 | First plot |
 | `plot-trend` | eli20 | Plot a computed trend |
+| `plot-bar` | eli10 | Bar chart |
+| `plot-countplot` | eli10 | Countplot |
+| `plot-hist` | eli15 | Histogram |
+| `plot-pie` | eli15 | Pie chart |
+| `plot-area` | eli15 | Area chart |
+| `plot-boxplot` | eli20 | Boxplot |
+| `plot-heatmap` | eli20 | Heatmap |
+| `plot-regression` | eliphd | Regression line |
 | `capstone-shared-mutation` | eliphd | Capstone: alias + mutate + plot |
 
 ### Data libraries
