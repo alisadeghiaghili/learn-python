@@ -159,17 +159,17 @@ export const fa: Catalog = {
     ],
 
     welcomeTitle: 'به learnpython خوش آمدید',
-    welcomeBody: `Python را **از صفر** یاد بگیرید — قدم‌به‌قدم کوچک — و کار کردنش را ببینید.
-
-دقیقاً از همان‌جا شروع می‌کنید که هر برنامه‌ی Python شروع می‌کند: \`print("Hello, world!")\`. سپس یک مقدار ذخیره می‌کنید، حسابی کوچک می‌کنید، با \`if\` تصمیم می‌گیرید و یک بلوک را با \`for\` تکرار می‌کنید. هیچ پیش‌نیازی از Python لازم نیست.
-
-فقط وقتی که بتوانید Python واقعی بنویسید، درس نشان می‌دهد *که کامپیوتر داده‌های شما را چطور نگه می‌دارد* — نام‌ها، اشیاء و ارجاعات بینشان، که زنده روی بوم **Memory** رسم می‌شوند.
-
-- **تب Memory** — گراف زنده‌ی اشیاء (فریم‌های stack، اشیاء heap، و لبه‌های کهربایی ارجاع).
-- **تب Plot** — برای مراحل plot.
-- **داک** — راهنمای همیشگی با یک چک‌لیست برای هر بررسی.
-- **نوار مرحله‌به‌مرحله** — بعد از اجرا، با ⏮ ◀ ▶ ⏭ در اجرا جابه‌جا شوید تا یک *حلقه* را قدم‌به‌قدم ببینید.
-`,
+    welcomeIntro: 'آموزش تعاملی **Python** — سندباکس + مراحل هدایت‌شده.',
+    welcomeBoard: 'بوردهای **Memory · Plot · RAM** برنامه‌ی شما را زنده نشان می‌دهند: نام‌ها، اشیاء و ارجاعات بینشان که روی بوم رسم می‌شوند.',
+    welcomeTracks: '- مبانی: `print`، یک مقدار، یک نام، یک رشته\n- کنترل جریان: `if`، `for`، `while`\n- توابع و فریم‌ها\n- مدل حافظه: نام‌ها، کمپینرها، تغییر، آلیاس، کپی، آیتراتور\n- کتابخانه‌ها: NumPy، Pandas، Plotting\n- همزمانی: asyncio، threading',
+    welcomeMeta: 'متا: `levels`، `lesson`، `hint`، `show solution`، `undo`.',
+    welcomeLevelsCount: (n) => `**${n}** مرحله‌ی گنجانده‌شده. برای شروع مراحل را باز کنید، یا در سندباکس بمانید.`,
+    welcomeWhat: '**learn-python چیست؟**',
+    welcomeWhatBody: 'یک آزمایشگاه مرورگری برای Python: عبارات واقعی تایپ می‌کنید و حافظه‌ی برنامه — stack، heap و لبه‌های ارجاع — را زنده می‌بینید. چیزی برای نصب لازم نیست.',
+    welcomePublisher: '**ناشر**',
+    welcomePublisherBody: 'انتشار و نگهداری توسط **Ali Sadeghi Aghili** — برنامه‌نویس، مهندس داده/ML. [linktr.ee/aliaghili](https://linktr.ee/aliaghili)',
+    welcomeGithub: '- [GitHub — سورس و ایشو](https://github.com/alisadeghiaghili/learn-python)',
+    welcomeSupport: 'از ناشر حمایت کنید: [Buy Me a Coffee](https://www.buymeacoffee.com/alisadeghil) · [Coffee Bede](https://www.coffeebede.com/alisadeghiaghili)',
     sandboxAction: 'ساندباکس',
     openLevelsAction: 'باز کردن مراحل',
 

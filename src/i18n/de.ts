@@ -159,17 +159,17 @@ export const de: Catalog = {
     ],
 
     welcomeTitle: 'Willkommen bei learnpython',
-    welcomeBody: `Lerne Python **von null** — einen kleinen Schritt nach dem anderen — und sieh es arbeiten.
-
-Du beginnst, wo jedes Python-Programm beginnt: \`print("Hello, world!")\`. Dann speicherst du einen Wert, rechnest ein wenig, triffst eine Entscheidung mit \`if\` und wiederholst einen Block mit \`for\`. Kein Python-Vorwissen nötig.
-
-Erst wenn du echtes Python schreiben kannst, zeigt der Kurs *wie der Computer deine Daten hält* — Namen, Objekte und die Referenzen zwischen ihnen, live auf dem **Memory**-Kanal gezeichnet.
-
-- **Memory-Kanal** — der Live-Objektgraph (Stack-Frames, Heap-Objekte, bernsteinfarbene Referenzkanten).
-- **Plot-Kanal** — für die Plotting-Level.
-- **Leitfaden** — die immer-sichtbare Anleitung mit einer Checkliste pro Prüfung.
-- **Schritt-Leiste** — nach einer Ausführung mit ⏮ ◀ ▶ ⏭ durch den Lauf wischen, um eine *Schleife* Schritt für Schritt zu sehen.
-`,
+    welcomeIntro: 'Interaktiver **Python**-Kurs — Sandbox + geführte Levels.',
+    welcomeBoard: 'Die Kanäle **Memory · Plot · RAM** zeigen dein Programm live: Namen, Objekte und die Referenzen zwischen ihnen, gezeichnet auf dem Canvas.',
+    welcomeTracks: '- Grundlagen: print, ein Wert, ein Name, eine Zeichenkette\n- Steuerung: if, for, while\n- Funktionen & Frames\n- Speichermodell: Namen, Container, Mutation, Aliasing, Kopie, Iteratoren\n- Bibliotheken: NumPy, Pandas, Plotting\n- Parallelität: asyncio, threading',
+    welcomeMeta: 'Meta: `levels`, `lesson`, `hint`, `show solution`, `undo`.',
+    welcomeLevelsCount: (n) => `**${n}** Levels enthalten. Öffne die Levels zum Starten oder bleib in der Sandbox.`,
+    welcomeWhat: '**Was ist learn-python?**',
+    welcomeWhatBody: 'Ein Browser-Labor für Python: Tippe echte Anweisungen und beobachte den Speicher des Programms — Stack, Heap und Referenzkanten — live. Nichts zu installieren.',
+    welcomePublisher: '**Veröffentlicher**',
+    welcomePublisherBody: 'Veröffentlicht und gepflegt von **Ali Sadeghi Aghili** — Entwickler, Data/ML-Ingenieur. [linktr.ee/aliaghili](https://linktr.ee/aliaghili)',
+    welcomeGithub: '- [GitHub — Quellcode & Issues](https://github.com/alisadeghiaghili/learn-python)',
+    welcomeSupport: 'Unterstütze den Veröffentlicher: [Buy Me a Coffee](https://www.buymeacoffee.com/alisadeghil) · [Coffee Bede](https://www.coffeebede.com/alisadeghiaghili)',
     sandboxAction: 'Sandbox',
     openLevelsAction: 'Level öffnen',
 

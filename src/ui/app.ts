@@ -26,6 +26,7 @@ const REPO_URL = 'https://github.com/alisadeghiaghili/learn-python';
 const COFFEE_URL = 'https://www.buymeacoffee.com/alisadeghil';
 const COFFEE_BEDE_URL = 'https://www.coffeebede.com/alisadeghiaghili';
 const PROGRESS_KEY = 'learn-python-progress-v1';
+const DRAFTS_KEY = 'learn-python-script-drafts-v1';
 
 /** Five equal-size dots; filled count = difficulty 1–5. */
 function renderDiffDots(difficulty: number): string {
@@ -47,6 +48,13 @@ type Progress = Record<string, ProgressEntry>;
 export interface DockCheck {
   label: string;
   passed: boolean;
+}
+
+/** The Python type name of a primitive snapshot slot (int / float / value). */
+function numTypeOf(v: unknown): string {
+  if (typeof v === 'bigint') return 'int';
+  if (typeof v === 'number') return 'float';
+  return 'value';
 }
 
 /** Rough statement count for golf: logical lines that are not blank / comments. */
@@ -90,12 +98,23 @@ export function checkLevelGoal(
   }
 
   if (goal.type === 'vars') {
-    // A `vars` goal is satisfied only when every binding matches, so all rows
-    // share the overall verdict.
-    const results = Object.entries(goal.vars).map(([name, spec]) => ({
-      label: `${name} → ${spec.type ?? 'value'}${spec.repr ? ` = ${spec.repr}` : ''}`,
-      passed: overall.ok,
-    }));
+    // Check each binding on its own so a failed row shows what is actually
+    // wrong ("'ok' is False, expected True") instead of the target value, which
+    // read as if it were the current state (issue #15).
+    const module = snap.frames.find((f) => f.name === '<module>') || snap.frames[snap.frames.length - 1];
+    const numRepr = (v: unknown): string =>
+      typeof v === 'bigint' ? v.toString() : typeof v === 'number' ? (Number.isInteger(v) ? `${v}.0` : String(v)) : String(v);
+    const results = Object.entries(goal.vars).map(([name, spec]) => {
+      const target = `${name} → ${spec.type ?? 'value'}${spec.repr ? ` = ${spec.repr}` : ''}`;
+      if (!(name in module.locals)) return { label: `Missing binding for '${name}'. (${target})`, passed: false };
+      const slot = module.locals[name];
+      const obj = snap.heap[slot as string];
+      const type = obj ? obj.type : slot === null ? 'NoneType' : typeof slot === 'boolean' ? 'bool' : typeof slot === 'string' ? 'str' : numTypeOf(slot);
+      const repr = obj ? obj.repr : slot === null ? 'None' : typeof slot === 'boolean' ? (slot ? 'True' : 'False') : typeof slot === 'string' ? `'${slot}'` : numRepr(slot);
+      if (spec.type && type !== spec.type) return { label: `'${name}' is ${type}, expected ${spec.type}.`, passed: false };
+      if (spec.repr !== undefined && repr !== spec.repr) return { label: `'${name}' is ${repr}, expected ${spec.repr}.`, passed: false };
+      return { label: `${name} ✓`, passed: true };
+    });
     return { ok: overall.ok, results };
   }
 
@@ -121,10 +140,16 @@ export class App {
   private undoStack: UndoEntry[] = [];
   private statementsUsed = 0;
   private levelCompleted = false;
+  /** True while the most recent run ended in an error — a crashed run never
+   *  completes a level or updates Best (issue #13). */
+  private lastRunErrored = false;
   /** Index into the current run's trace while the learner scrubs; null = live state. */
   private stepIndex: number | null = null;
   private showHint = false;
   private progress: Progress = loadProgress();
+  /** Per-level script-editor drafts, so switching levels restores that level's
+   *  own code instead of leaking the previous level's (issues #36 / #40). */
+  private drafts: Record<string, string> = loadDrafts();
   private checkResults: DockCheck[] = [];
   /** Reopens the UI guide after a highlight tour finishes (see openUiHelp). */
   private helpReopenTimer: number | null = null;
@@ -148,6 +173,7 @@ export class App {
     });
     this.mount();
     this.init();
+    this.openWelcome(); // greet the learner every time the app opens
     void startVisitorCounter((count) => this.renderVisitors(count));
   }
 
@@ -399,6 +425,8 @@ export class App {
   enterLevel(id: string, opts?: { openLesson?: boolean }): void {
     const raw = getLevel(id);
     if (!raw) return;
+    // Stash the editor draft for the level being left before switching.
+    if (this.level) this.drafts[this.level.id] = this.editor.getValue();
     const level = localizeLevel(raw);
     this.level = level;
     this.showHint = false;
@@ -438,11 +466,15 @@ export class App {
     this.renderBoards();
     this.refreshDock();
     this.updateTitle();
+    // Restore this level's own script draft (or start blank), so the previous
+    // level's code never leaks into the new one (issues #36 / #40).
+    this.editor.setValue(this.drafts[id] ?? '');
 
     if (opts?.openLesson) this.openLesson();
   }
 
   enterSandbox(): void {
+    if (this.level) this.drafts[this.level.id] = this.editor.getValue();
     this.level = null;
     this.showHint = false;
     this.statementsUsed = 0;
@@ -468,6 +500,7 @@ export class App {
     this.renderBoards();
     this.renderDock();
     this.updateTitle();
+    this.editor.setValue(''); // the sandbox has no per-level draft
   }
 
   private updateTitle(): void {
@@ -532,15 +565,23 @@ export class App {
       state: this.session.clone(),
       statementsUsed: this.statementsUsed,
     });
+    // Keep this level's script draft in sync with what was just run, so leaving
+    // and returning to the level restores the learner's own code.
+    if (this.level && this.editor.isOpen()) {
+      this.drafts[this.level.id] = this.editor.getValue();
+      saveDrafts(this.drafts);
+    }
 
     try {
       this.stepIndex = null; // a fresh run shows the final state, not an old step
+      this.lastRunErrored = false;
       const before = this.session.state.stdout.length;
       this.session.run(source);
       const newOut = this.session.state.stdout.slice(before);
       for (const line of newOut) this.terminal.push('out', line);
       this.statementsUsed += countStatements(source);
     } catch (err) {
+      this.lastRunErrored = true;
       this.terminal.push('err', err instanceof Error ? err.message : String(err));
     }
 
@@ -574,6 +615,15 @@ export class App {
     const snap = this.session.snapshot();
     const verdict = checkLevelGoal(this.level.goal, snap, this.session.state);
     this.renderDock(verdict.results);
+
+    if (this.lastRunErrored) {
+      // A run that ended in an error never completes a level and never updates
+      // Best — the goal may be satisfied by the state reached *before* the crash
+      // (issue #13). The dock above already shows each check's status.
+      const cmd = this.nextSolutionLine(this.level.goal, verdict.results);
+      if (cmd) this.terminal.setHint(cmd.split('\n')[0] ?? null);
+      return;
+    }
 
     if (!verdict.ok) {
       const cmd = this.nextSolutionLine(this.level.goal, verdict.results);
@@ -641,7 +691,10 @@ export class App {
       });
     }
 
-    showModal({ title: u.celebrateTitle, bodyHtml, actions });
+    // Dismissible (X / Escape / overlay) so the learner can read the console
+    // output and canvas after the level clears, instead of the dialog hiding
+    // the result immediately (issue #27).
+    showModal({ title: u.celebrateTitle, bodyHtml, actions, onDismiss: () => this.terminal.focus() });
   }
 
   /* —— Dock —— */
@@ -1053,7 +1106,29 @@ pytest
     const u = ui();
     showModal({
       title: u.welcomeTitle,
-      bodyHtml: renderMarkdown(u.welcomeBody),
+      bodyHtml: renderMarkdown(
+        [
+          u.welcomeIntro,
+          '',
+          u.welcomeBoard,
+          '',
+          u.welcomeTracks,
+          '',
+          u.welcomeMeta,
+          '',
+          u.welcomeLevelsCount(allLevels().length),
+          '',
+          u.welcomeWhat,
+          u.welcomeWhatBody,
+          '',
+          u.welcomePublisher,
+          u.welcomePublisherBody,
+          '',
+          u.welcomeGithub,
+          '',
+          u.welcomeSupport,
+        ].join('\n'),
+      ),
       actions: [
         { label: u.sandboxAction, className: 'ghost', onClick: () => undefined },
         { label: u.openLevelsAction, className: 'primary', onClick: () => this.openLevels() },
@@ -1078,6 +1153,25 @@ function loadProgress(): Progress {
     return raw ? (JSON.parse(raw) as Progress) : {};
   } catch {
     return {};
+  }
+}
+
+function loadDrafts(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(DRAFTS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveDrafts(drafts: Record<string, string>): void {
+  try {
+    // Drop the empty drafts so localStorage stays tidy.
+    const trimmed = Object.fromEntries(Object.entries(drafts).filter(([, v]) => v));
+    localStorage.setItem(DRAFTS_KEY, JSON.stringify(trimmed));
+  } catch {
+    /* quota / private mode */
   }
 }
 

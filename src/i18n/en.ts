@@ -156,17 +156,17 @@ export const en: Catalog = {
     ],
 
     welcomeTitle: 'Welcome to learnpython',
-    welcomeBody: `Learn Python **from zero**, one small step at a time — and watch it work.
-
-You start where every Python program starts: \`print("Hello, world!")\`. Then you save a value, do a little math, make a decision with \`if\`, and repeat a block with \`for\`. No prior Python needed.
-
-Only once you can write real Python does the course show *how the computer holds your data* — names, objects, and the references between them, drawn live on the **Memory** canvas.
-
-- **Memory tab** — the live object graph (stack frames, heap objects, amber reference edges).
-- **Plot tab** — for the plotting levels.
-- **Dock** — the always-on guide with a per-check checklist.
-- **Step bar** — after a run, ⏮ ◀ ▶ ⏭ scrub the run so you can *watch a loop* one step at a time.
-`,
+    welcomeIntro: 'Interactive **Python** course — sandbox + guided levels.',
+    welcomeBoard: 'The **Memory · Plot · RAM** boards show your program live: names, objects, and the references between them, drawn on the canvas.',
+    welcomeTracks: '- Basics: print, a value, a name, a string\n- Flow: if, for, while\n- Functions & frames\n- The memory model: names, containers, mutation, aliasing, copy, iterators\n- Libraries: NumPy, Pandas, Plotting\n- Concurrency: asyncio, threading',
+    welcomeMeta: 'Meta: `levels`, `lesson`, `hint`, `show solution`, `undo`.',
+    welcomeLevelsCount: (n) => `**${n}** levels included. Open the levels to start, or stay in the sandbox.`,
+    welcomeWhat: '**What is learn-python?**',
+    welcomeWhatBody: 'A browser lab for Python: type real statements and watch the program’s memory — stack, heap, and reference edges — drawn live. Nothing to install.',
+    welcomePublisher: '**Publisher**',
+    welcomePublisherBody: 'Published and maintained by **Ali Sadeghi Aghili** — developer, data/ML engineer. [linktr.ee/aliaghili](https://linktr.ee/aliaghili)',
+    welcomeGithub: '- [GitHub — source & issues](https://github.com/alisadeghiaghili/learn-python)',
+    welcomeSupport: 'Support the publisher: [Buy Me a Coffee](https://www.buymeacoffee.com/alisadeghil) · [Coffee Bede](https://www.coffeebede.com/alisadeghiaghili)',
     sandboxAction: 'Sandbox',
     openLevelsAction: 'Open levels',
 

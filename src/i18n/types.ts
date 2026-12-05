@@ -118,9 +118,19 @@ export interface UiCopy {
   /** Per-region docs; each `selector` targets a live region for the highlight tour. */
   helpSections: { id: string; selector: string; title: string; what: string; how: string }[];
 
-  // —— welcome modal
+  // —— welcome modal (matches learn-dvc's structure: intro/board/tracks/meta/count/what/publisher/github/support)
   welcomeTitle: string;
-  welcomeBody: string;
+  welcomeIntro: string;
+  welcomeBoard: string;
+  welcomeTracks: string;
+  welcomeMeta: string;
+  welcomeLevelsCount: (n: number) => string;
+  welcomeWhat: string;
+  welcomeWhatBody: string;
+  welcomePublisher: string;
+  welcomePublisherBody: string;
+  welcomeGithub: string;
+  welcomeSupport: string;
   sandboxAction: string;
   openLevelsAction: string;
 
