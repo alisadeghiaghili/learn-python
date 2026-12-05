@@ -227,7 +227,7 @@ through it to *see* each iteration change the canvas.
 
 ## 3. The catalog (current)
 
-**88 levels across 16 series.** Series are in teaching order. `band` is the
+**93 levels across 16 series.** Series are in teaching order. `band` is the
 level's ELI band.
 
 The course now opens with **pure Python from zero** — `print`, values, names,
@@ -243,10 +243,10 @@ the aliasing and copy series that mutate lists.
 | `basics` | First Steps | 9 |
 | `flow` | Decisions | 8 |
 | `loops` | Repeating | 7 |
-| `functions` | Functions & Frames | 4 |
-| `names` | Names & Bindings | 5 |
-| `containers` | Containers in Memory | 4 |
-| `mutation` | Mutation & Methods | 4 |
+| `functions` | Functions & Frames | 6 |
+| `names` | Names & Bindings | 6 |
+| `containers` | Containers in Memory | 5 |
+| `mutation` | Mutation & Methods | 5 |
 | `aliasing` | Aliasing & Copy | 5 |
 | `copy-semantics` | Copy Semantics | 3 |
 | `iterators` | Iterators & Iterables | 4 |
@@ -316,6 +316,8 @@ learner scrubs the recorded frames with the board's transport controls (⏮ ◀ 
 | `call-and-bind` | eli10 | Call and bind |
 | `rebind-in-fn-is-local` | eli20 | Rebind inside a function |
 | `mutate-argument` | eli20 | Mutate the argument |
+| `mutable-default-arg` | eli20 | The mutable default |
+| `unbound-local` | eli20 | The unbound local |
 
 **`names` — Names & Bindings**
 
@@ -326,6 +328,7 @@ learner scrubs the recorded frames with the board's transport controls (⏮ ◀ 
 | `a-real-object` | eli5 | A real object |
 | `values-vs-refs` | eli10 | Values vs references |
 | `shared-value` | eli10 | Two names, one value |
+| `delete-a-name` | eli15 | Delete a name |
 
 **`containers` — Containers in Memory**
 
@@ -334,7 +337,8 @@ learner scrubs the recorded frames with the board's transport controls (⏮ ◀ 
 | `list-update-in-place` | eli10 | List update in place |
 | `dict-entry` | eli10 | Dict entry |
 | `tuple-identity` | eli10 | Tuple identity |
-| `set-semantics` | eli15 | Set semantics |
+| `set-semantics` | eli10 | Set semantics |
+| `the-grid` | eli20 | The grid foot-gun |
 
 **`mutation` — Mutation & Methods**
 
@@ -344,6 +348,7 @@ learner scrubs the recorded frames with the board's transport controls (⏮ ◀ 
 | `pop-returns` | eli15 | `pop` returns |
 | `dict-get-safe` | eli15 | Safe `dict.get` |
 | `dict-update-merge` | eli15 | `dict` update / merge |
+| `in-place-plus` | eli15 | += is in place, + is not |
 
 **`aliasing` — Aliasing & Copy**
 

@@ -1,6 +1,6 @@
 # learn-python
 
-An interactive **Python memory-model** visualizer, sandbox, and 88-level challenge
+An interactive **Python memory-model** visualizer, sandbox, and 93-level challenge
 course — where you watch what happens in RAM, not just read about it.
 
 **Live:** https://alisadeghiaghili.github.io/learn-python/
@@ -19,7 +19,7 @@ of those questions *visible*.
 
 ## The course
 
-**88 levels across 16 series, in three languages (English, German, Farsi),**
+**93 levels across 16 series, in three languages (English, German, Farsi),**
 starting from zero and ramping to a capstone. Each level carries an **ELI band**
 (`ELI5` → `ELI-PHD`) so you know how deep it goes, and the data/concurrency series
 have a **deep lesson** — the full ELI5→ELI-PHD ramp with inline diagrams.
@@ -77,7 +77,7 @@ npm run dev      # → http://127.0.0.1:5173
 ## Test
 
 ```bash
-npm test         # vitest run — 186 tests
+npm test         # vitest run — 194 tests
 npm run build    # type-check (tsc --noEmit) + production build to dist/
 ```
 
@@ -88,7 +88,7 @@ Free-play mode: type Python-subset statements. Meta-commands:
 | Command | Effect |
 |---------|--------|
 | `help` | the subset + meta overview |
-| `levels` | list the 88 levels / 16 series |
+| `levels` | list the 93 levels / 16 series |
 | `level <id>` | load a level (e.g. `level first-name`) |
 | `lesson` | open the current level's lesson |
 | `goal` / `guide` | focus the right-hand guide panel |
@@ -116,12 +116,13 @@ can show what a real interpreter hides.
 - **List methods** — `.append`, `.insert`, `.extend`, `.pop`, `.remove`, `.copy`,
   `.clear`
 - **Dict methods** — `.get`, `.update`, `.keys`, `.clear`
-- **Functions** — `def` / `async def`, calls, `return`, local frames, nested calls
-- **Builtins** — `print`, `len`, `type`, `id`, `int`, `str`, `bool`, `range`,
-  `iter`, `next`, `map`, `filter`, `reduce`, `list`, `dict`, `set`, `scatter`,
-  `line`
+- **Functions** — `def` / `async def`, calls, `return`, local frames, nested calls,
+  default parameters, `global` / `nonlocal`, `UnboundLocalError`
+- **Builtins** — `print` (with `sep=` / `end=`), `len`, `type`, `id`, `int`,
+  `str`, `bool`, `range`, `iter`, `next`, `map`, `filter`, `reduce`, `list`,
+  `dict`, `set`, `scatter`, `line`
 - **Operators** — arithmetic, comparisons, `is`, `==`, `and` / `or` / `not`,
-  `in` / `not in`
+  `in` / `not in`, `|` / `|=` (dict merge), `del`
 - **Iterators & functional** — `iter(x)` / `next(it)` (a stateful cursor you
   advance by hand); `map(fn, it)` / `filter(pred, it)` are lazy iterator objects;
   `reduce` is an eager fold
@@ -139,8 +140,9 @@ their *memory model*, not their full API:
 | `import asyncio as a` | `async def`, `a.create_task`, `a.run` — a tick-based event loop that round-robins tasks to their next `await`, so two tasks visibly interleave |
 | `import threading as t` | `t.Thread` / `t.Lock`, `.start()` / `.join()`, `.acquire()` / `.release()` — threads share the heap and interleave on it; a held lock blocks the caller (the data race, made visible) |
 
-**Not in this version:** classes, real module imports, exceptions (beyond clean
-parse/runtime errors), comprehensions, real I/O, and full CPython semantics. The
+**Not in this version:** classes, `lambda`, `from`-imports, comprehensions,
+keyword arguments (beyond `print`'s `sep=`/`end=`), real I/O, and full CPython
+semantics. The
 curriculum roadmap (re, datetime, pytz, requests, SQLAlchemy, pyodbc,
 multiprocessing, matplotlib, plotly) extends the same canvas — see
 [docs/CURRICULUM.md](docs/CURRICULUM.md).
@@ -151,7 +153,7 @@ multiprocessing, matplotlib, plotly) extends the same canvas — see
 src/engine/    the simulated runtime — tokenizer, parser, evaluator, memory model,
                record-replay stepper — plus goal checks (checks.ts), the
                "TreeCompare" analogue
-src/levels/    the 16-series / 88-level catalog: one file per series, each with
+src/levels/    the 16-series / 93-level catalog: one file per series, each with
                goals, command budget, solutions, and deep lessons
 src/ui/        app shell, memory canvas, RAM board, plot board, schematic (SVG)
                engine, REPL, dialogs, script editor

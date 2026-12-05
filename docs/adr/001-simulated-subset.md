@@ -17,7 +17,7 @@ Options for executing learner Python in the browser:
 
 ## Decision
 
-Implement a deliberate Python **subset** (`src/engine/*`) that models heap identity and frame locals explicitly. Not CPython. The subset has grown well past v0: `if`/`elif`/`else`, `for`/`while`/`break`/`continue`, `def`/`async def`/`await`, `import` (simulated modules), `global`, and `UnboundLocalError` are all in. The number model is faithful too — `int` is an exact BigInt, `float` keeps its decimal point, and unsupported operands raise `TypeError`. Truly unsupported constructs (`class`, `lambda`, `from`-imports, the `|` merge operator, keyword/default arguments) are still hard errors, and are labelled as "not supported in this course yet" rather than failing opaquely.
+Implement a deliberate Python **subset** (`src/engine/*`) that models heap identity and frame locals explicitly. Not CPython. The subset has grown well past v0: `if`/`elif`/`else`, `for`/`while`/`break`/`continue`, `def`/`async def`/`await`, `import` (simulated modules), `global`/`nonlocal`, `UnboundLocalError`, `del`, default parameters, the `|`/`|=` dict-merge operators, and `print`'s `sep=`/`end=` keyword arguments are all in. The number model is faithful too — `int` is an exact BigInt, `float` keeps its decimal point, and unsupported operands raise `TypeError`. Truly unsupported constructs (`class`, `lambda`, `from`-imports, general keyword arguments) are still hard errors, and are labelled as "not supported in this course yet" rather than failing opaquely.
 
 ## Consequences
 

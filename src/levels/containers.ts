@@ -72,13 +72,13 @@ Tuples are immutable, so that shared object can never change: there is no in-pla
       },
       {
         id: 'set-semantics',
-        eli: 'eli15',
+        eli: 'eli10',
         name: 'Set semantics',
         brief: 'Build the set `s = {1, 2, 2, 3}`. Sets store only unique values, so the duplicate 2 disappears.',
         hint: 's = {1, 2, 2, 3}',
         start: '',
         command: 1,
-        difficulty: 3,
+        difficulty: 2,
         goal: {
           type: 'predicates',
           predicates: [
