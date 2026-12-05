@@ -150,6 +150,9 @@ export class App {
   /** Per-level script-editor drafts, so switching levels restores that level's
    *  own code instead of leaking the previous level's (issues #36 / #40). */
   private drafts: Record<string, string> = loadDrafts();
+  /** A level has shown its next-step answer after at least one failed attempt
+   *  (issue #14: the solution is hidden until you try). */
+  private solutionRevealed = false;
   private checkResults: DockCheck[] = [];
   /** Reopens the UI guide after a highlight tour finishes (see openUiHelp). */
   private helpReopenTimer: number | null = null;
@@ -432,6 +435,7 @@ export class App {
     this.showHint = false;
     this.statementsUsed = 0;
     this.levelCompleted = false;
+    this.solutionRevealed = false;
     this.undoStack = [];
     this.terminal.clear();
     this.terminal.push('meta', ui().levelMeta(level.name));
@@ -460,7 +464,9 @@ export class App {
     const setupLines = splitPythonStatements(level.start);
     const goalLines = splitPythonStatements(solution);
     this.terminal.setExtraCompletions([...goalLines, ...setupLines]);
-    this.terminal.setHint(goalLines[0] ?? null);
+    // The next-step answer stays hidden until a failed attempt (issue #14): no
+    // pre-filled hint, and the dock's NEXT box shows a "try it" placeholder.
+    this.terminal.setHint(null);
 
     this.board.setPlots(this.session.state.plots);
     this.renderBoards();
@@ -620,12 +626,13 @@ export class App {
       // A run that ended in an error never completes a level and never updates
       // Best — the goal may be satisfied by the state reached *before* the crash
       // (issue #13). The dock above already shows each check's status.
-      const cmd = this.nextSolutionLine(this.level.goal, verdict.results);
-      if (cmd) this.terminal.setHint(cmd.split('\n')[0] ?? null);
       return;
     }
 
     if (!verdict.ok) {
+      // Only after a failed attempt do we reveal the next step (issue #14).
+      this.solutionRevealed = true;
+      this.renderDock(verdict.results);
       const cmd = this.nextSolutionLine(this.level.goal, verdict.results);
       if (cmd) this.terminal.setHint(cmd.split('\n')[0] ?? null);
       return;
@@ -735,34 +742,47 @@ export class App {
     // The solution line to try next: stepped by submitted statements for a
     // `vars` goal (whose rows are all-or-nothing), else the first failing row.
     const nextStep = this.nextSolutionLine(level.goal, checks);
-    const firstNext = nextStep ? nextStep.split('\n')[0] : solutionCmds[0]?.split('\n')[0];
+    // Hide the answer until a failed attempt has revealed it (issue #14).
+    const firstNext = this.solutionRevealed && nextStep
+      ? nextStep.split('\n')[0]
+      : null;
 
     const items = checks.map((c, i) => {
       const done = c.passed;
       const isCurrent = !solved && !done && i === currentId;
-      // The highlighted "now" row points at the next solution line; the others
-      // map by position (identical when goals and solution lines line up 1:1).
-      const cmd = isCurrent
-        ? (nextStep ?? solutionCmds[0] ?? level.brief)
-        : (solutionCmds[i] ?? solutionCmds[0] ?? level.brief);
-      const firstCmdLine = cmd.split('\n')[0] ?? cmd;
+      // Before a failed attempt the rows show only the requirement (the answer
+      // is hidden); after, the highlighted "now" row reveals the next line.
+      let firstCmdLine: string;
+      if (this.solutionRevealed) {
+        const cmd = isCurrent
+          ? (nextStep ?? solutionCmds[0] ?? level.brief)
+          : (solutionCmds[i] ?? solutionCmds[0] ?? level.brief);
+        firstCmdLine = cmd.split('\n')[0] ?? cmd;
+      } else {
+        firstCmdLine = isCurrent ? (u.tryLabel ?? 'try it') : '';
+      }
       return `<li class="${done ? 'met' : ''}${isCurrent ? ' current' : ''}">
-        <div class="g-label" dir="ltr">${done ? '✓' : isCurrent ? '▶' : '○'} <code class="g-step-cmd" data-cmd="${escapeHtml(firstCmdLine)}" title="Click to fill into terminal">${escapeHtml(firstCmdLine)}</code>${
-          isCurrent ? ` <span class="chip current-chip">${escapeHtml(u.nowChip)}</span>` : ''
-        }</div>
+        <div class="g-label" dir="ltr">${done ? '✓' : isCurrent ? '▶' : '○'} ${
+          firstCmdLine ? `<code class="g-step-cmd" data-cmd="${escapeHtml(firstCmdLine)}" title="Click to fill into terminal">${escapeHtml(firstCmdLine)}</code>` : ''
+        }${isCurrent ? ` <span class="chip current-chip">${escapeHtml(u.nowChip)}</span>` : ''}</div>
         <div class="g-detail" dir="ltr">${escapeHtml(c.label)}</div>
       </li>`;
     }).join('');
 
     const nextBlock = solved
       ? `<div class="next-box met">${escapeHtml(u.allChecksPassed)}</div>`
-      : `<div class="next-box">
-          <div class="next-title">${escapeHtml(u.nextTitle)}</div>
-          <div class="next-row">
-            <span class="g-label">${escapeHtml(u.tryLabel)}</span>
-            ${firstNext ? `<code class="g-cmd g-step-cmd" data-cmd="${escapeHtml(firstNext)}" dir="ltr" title="Click to fill into terminal">${escapeHtml(firstNext)}</code>` : ''}
-          </div>
-        </div>`;
+      : firstNext
+        ? `<div class="next-box">
+            <div class="next-title">${escapeHtml(u.nextTitle)}</div>
+            <div class="next-row">
+              <span class="g-label">${escapeHtml(u.tryLabel)}</span>
+              <code class="g-cmd g-step-cmd" data-cmd="${escapeHtml(firstNext)}" dir="ltr" title="Click to fill into terminal">${escapeHtml(firstNext)}</code>
+            </div>
+          </div>`
+        : `<div class="next-box">
+            <div class="next-title">${escapeHtml(u.nextTitle)}</div>
+            <div class="next-row"><span class="g-label">${escapeHtml(u.tryLabel)}</span></div>
+          </div>`;
 
     this.checkResults = checks;
     this.dockEl.innerHTML = `
