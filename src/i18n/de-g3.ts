@@ -200,7 +200,7 @@ Beobachte das Brett: ein kleiner Punkt erscheint am Badge des Plot-Tabs, und ein
       name: 'Plotte einen berechneten Trend',
       brief: 'Definiere `sq(n)`, baue eine list von quadrierten Werten, dann `line(xs, ys)`, um eine verbundene Trendlinie zu zeichnen.',
       learning: ['Berechne zuerst die Serie, dann plotte die abgestimmten lists', '`line()` verbindet die Punkte in Reihenfolge, um einen Trend zu zeigen'],
-      fieldNotes: ['NumPy vektorisiert dies: `ys = sq(xs)` in einem Schritt', 'Halte `xs` und `ys` immer gleiche Länge, bevor du plottest'],
+      fieldNotes: ['Mit einem echten NumPy-Array vektorisiert `ys = sq_vec(xs)` dies in einem Schritt — auf einer normalen List wirft es TypeError, daher hier Element für Element bauen', 'Halte `xs` und `ys` immer gleiche Länge, bevor du plottest'],
       lesson: `Hier wird die Serie **berechnet**, nicht eingegeben. \`sq\` erzeugt jedes \`y\`, die \`ys\`-list wird aus diesen Ergebnissen gebaut, und \`line(xs, ys)\` verbindet die Punkte in der Reihenfolge.
 
 Das ist die Form echten Plottings: Einige Daten transformieren, in abgestimmte Serien sammeln, dann zeichnen. Die Funktionsaufruf-Rahmen, die du in S5 gesehen hast, verrichten Arbeit, die das Diagramm füttert.`,

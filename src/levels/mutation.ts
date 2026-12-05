@@ -79,7 +79,7 @@ This makes \`get\` the idiomatic way to read optional entries without wrapping e
 
 This is the basis of configuration layering — start with defaults, then \`update\` with user overrides.`,
         learning: ['`.update()` merges another dict in place', 'Existing keys are overwritten; new keys are added'],
-        fieldNotes: ['`defaults.update(user_config)` is a standard config pattern', 'The `|` merge operator builds a *new* dict instead of mutating'],
+        fieldNotes: ['`defaults.update(user_config)` is a standard config pattern', 'In real Python the `|` operator merges into a *new* dict instead of mutating — this sandbox does not parse `|` yet'],
       },
     ],
   },

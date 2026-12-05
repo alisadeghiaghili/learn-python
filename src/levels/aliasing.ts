@@ -43,9 +43,9 @@ When you call \`a.append(2)\`, you mutate the shared object, so \`b\` sees \`[1,
         solution: 'a = [1]\nb = a.copy()',
         lesson: `Sometimes you want the same *contents* but a separate object. \`b = a.copy()\` allocates a **new** list with the same elements.
 
-Now \`a\` and \`b\` point at two different heap boxes. Mutating one no longer affects the other. \`.copy()\` is a shallow copy — nested objects inside are still shared (a subtlety you will feel later).`,
+Now \`a\` and \`b\` point at two different heap boxes. Mutating one no longer affects the other. \`.copy()\` is a shallow copy — nested objects inside are still shared (the Copy Semantics series makes that "leak" visible).`,
         learning: ['`.copy()` makes a shallow, independent container', 'Shallow copy copies references to nested objects, not the nested objects'],
-        fieldNotes: ['`copy.deepcopy` exists for fully independent nested structures', 'Reach for `.copy()` before mutating a list you do not own'],
+        fieldNotes: ['The Copy Semantics series covers what a shallow copy shares', 'Reach for `.copy()` before mutating a list you do not own'],
       },
       {
         id: 'rebind-vs-mutate',

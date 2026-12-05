@@ -191,7 +191,7 @@ Watch the board: a small dot appears on the Plot tab badge, and clicking it show
 
 This is the shape of real plotting: transform some data, gather it into aligned series, then draw. The function call frames you saw in S5 are doing work that feeds the chart.`,
         learning: ['Compute a series first, then plot the aligned lists', '`line()` joins points in order to show a trend'],
-        fieldNotes: ['NumPy vectorizes this: `ys = sq(xs)` in one step', 'Always keep `xs` and `ys` the same length before plotting'],
+        fieldNotes: ['With a real NumPy array, `ys = sq_vec(xs)` vectorizes this in one step — on a plain list it raises TypeError, so build the list element by element as here', 'Always keep `xs` and `ys` the same length before plotting'],
       },
       {
         id: 'plot-bar',

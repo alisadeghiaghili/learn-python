@@ -63,7 +63,7 @@ So \`x = 2\` inside \`bump\` creates a brand-new local \`x\` in the function’s
 
 This is the most common “my function didn’t change my global” surprise. (The rule also explains a subtler error: if \`bump\` *read* \`x\` first and assigned it later, Python would raise \`UnboundLocalError\`, because that \`x\` is local but has no value yet.) To deliberately rebind the module’s name, declare \`global x\` first.`,
         learning: ['An assignment to a name inside a function creates a local', 'Rebinding a local does not affect the outer scope'],
-        fieldNotes: ['Use `global x` (or `nonlocal`) to deliberately rebind an outer name', 'Mutating a shared mutable object *does* escape the function — rebinding does not'],
+        fieldNotes: ['In real Python, `global x` (or `nonlocal`) deliberately rebinds an outer name — this sandbox does not run it yet', 'Mutating a shared mutable object *does* escape the function — rebinding does not'],
       },
       {
         id: 'mutate-argument',

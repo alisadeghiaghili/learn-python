@@ -292,7 +292,7 @@ Also erzeugt \`x = 2\` in \`bump\` ein brandneues lokales \`x\` im eigenen Frame
 
 Das ist die häufigste „meine Funktion hat meinen globalen nicht geändert"-Überraschung. (Die Regel erklärt auch einen feineren Fehler: würde \`bump\` zuerst \`x\` *lesen* und später zuweisen, würde Python \`UnboundLocalError\` werfen, denn dieses \`x\` ist lokal, hat aber noch keinen Wert.) Um den modulweiten Namen absichtlich neu zu binden, deklarier zuerst \`global x\`.`,
       learning: ['Eine Zuweisung an einen Namen innerhalb einer Funktion erzeugt ein lokales', 'Ein lokales neu zu binden berührt den äußeren Bereich nicht'],
-      fieldNotes: ['Nutze `global x` (oder `nonlocal`), um einen äußeren Namen absichtlich neu zu binden', 'Das Verändern eines gemeinsamen veränderlichen Objekts *entkommt* der Funktion — ein Neubinden nicht'],
+      fieldNotes: ['In echtem Python bindet `global x` (oder `nonlocal`) einen äußeren Namen absichtlich neu — diese Sandbox führt es noch nicht aus', 'Das Verändern eines gemeinsamen veränderlichen Objekts *entkommt* der Funktion — ein Neubinden nicht'],
     },
     'mutate-argument': {
       name: 'Argument verändern',

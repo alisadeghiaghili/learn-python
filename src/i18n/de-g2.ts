@@ -198,7 +198,7 @@ Das macht \`get\` zum idiomatischen Weg, optionale Einträge zu lesen, ohne jede
       ],
       fieldNotes: [
         '`defaults.update(user_config)` ist ein Standard-Config-Muster',
-        'Der `|`-Merge-Operator baut stattdessen ein *neues* dict, statt zu mutieren',
+        'In echtem Python baut der `|`-Operator ein *neues* dict statt zu mutieren — dieser Sandbox parst `|` noch nicht',
       ],
       lesson: `\`update\` merged eine andere Mapping in \`d\` **in-place**: Übereinstimmende Keys werden überschrieben, neue Keys werden hinzugefügt. Der Name \`d\` zeigt weiterhin auf dasselbe dict.
 
@@ -213,7 +213,7 @@ Das ist die Grundlage von Konfigurations-Layering — mit Defaults starten und d
       ],
       fieldNotes: [
         'Deshalb sind Standard-`list`-Argumente eine Falle',
-        'Erkenne Aliasing in Produktion mit `id(a) == id(b)`',
+        'Erkenne Aliasing mit `a is b` (der Kurs lehrt bereits `is`)',
       ],
       lesson: `Das ist der klassische Python-Fallstrick. \`b = a\` kopiert die Liste **nicht** — es bindet \`b\` an dasselbe Objekt, auf das \`a\` zeigt. Zwei amber Kanten führen jetzt auf dieselbe teal Box.
 
@@ -227,7 +227,7 @@ Wenn du \`a.append(2)\` aufrufst, mutierst du das geteilte Objekt, daher sieht a
         'Eine oberflächliche Kopie kopiert die Referenzen auf verschachtelte Objekte, nicht die Objekte selbst',
       ],
       fieldNotes: [
-        '`copy.deepcopy` existiert für vollständig unabhängige verschachtelte Strukturen',
+        'Die Copy-Semantics-Serie zeigt, was eine oberflächliche Kopie teilt',
         'Greife zu `.copy()`, bevor du eine Liste mutierst, die dir nicht gehört',
       ],
       lesson: `Manchmal willst du denselben *Inhalt*, aber ein separates Objekt. \`b = a.copy()\` alloziert eine **neue** Liste mit denselben Elementen.
