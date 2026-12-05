@@ -165,6 +165,14 @@ describe('engine', () => {
     expect(runFresh('print({1, 2} == {2, 1})').stdout).toEqual(['True']);
   });
 
+  test('E6: reading a local before its assignment raises UnboundLocalError', () => {
+    expect(() => runFresh('x = 1\ndef bump():\n    print(x)\n    x = 2\nbump()')).toThrow(/UnboundLocalError/);
+  });
+
+  test('E6: global x rebinds the module frame, not a local', () => {
+    expect(runFresh('x = 1\ndef f():\n    global x\n    x = 2\nf()\nprint(x)').stdout).toEqual(['2']);
+  });
+
   test('set literal de-duplicates and keeps set type', () => {
     const state = runFresh('s = {1, 2, 2, 3}');
     const id = state.frames[0].locals.s as string;

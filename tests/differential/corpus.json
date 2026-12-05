@@ -154,10 +154,17 @@
     "expect": "parity"
   },
   {
-    "id": "drift-unbound",
-    "note": "CPython pre-scopes x as local inside bump() (assigned, not declared global), so reading x before that assignment raises UnboundLocalError. The simulator has no local pre-scope (lookupName walks all frames), so the read falls through to the module x and prints 1. (Phase 2: scope)",
+    "id": "unbound-local",
+    "note": "a name assigned anywhere in a function body is local for the whole body; reading it before the assignment raises UnboundLocalError (issue #11)",
     "source": "x = 1\ndef bump():\n    print(x)\n    x = 2\nbump()",
     "expected": { "kind": "exc", "excType": "UnboundLocalError" },
-    "expect": "drift"
+    "expect": "parity"
+  },
+  {
+    "id": "global-rebind",
+    "note": "a name declared global is rebound on the module frame, not a local",
+    "source": "x = 1\ndef f():\n    global x\n    x = 2\nf()\nprint(x)",
+    "expected": { "kind": "ok", "text": "2" },
+    "expect": "parity"
   }
 ]

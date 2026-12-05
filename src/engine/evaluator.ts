@@ -499,10 +499,26 @@ function setFrameLocal(frame: Frame, name: string, value: RtValue): void {
 /**
  * Resolve a name: local frame then module.
  */
+/** Names assigned anywhere in a function body (the local pre-scope). */
+const localAssignmentNames: Map<string, Set<string>> = new Map();
+
+/**
+ * Resolve a name. Inside a function frame, a name that is *assigned anywhere in
+ * that function's body* is local for the whole body: if it has not been bound
+ * yet on the read, that is `UnboundLocalError` (CPython's rule, issue #11).
+ * Non-local names fall through to the module frame as before.
+ */
 function lookupName(name: string, state: MemoryState, line: number): RtValue {
   for (let i = state.frames.length - 1; i >= 0; i--) {
-    if (name in state.frames[i].locals) {
-      return state.frames[i].locals[name];
+    const frame = state.frames[i];
+    const frameKey = frame.name + '@' + i;
+    if (localAssignmentNames.get(frameKey)?.has(name)) {
+      // This name is local to this frame: it must be bound before it is read.
+      if (name in frame.locals) return frame.locals[name];
+      throw new Error(`UnboundLocalError: cannot access local variable '${name}' where it is not associated with a value (line ${line})`);
+    }
+    if (name in frame.locals) {
+      return frame.locals[name];
     }
   }
   // A bare reference to a constructor (e.g. `defaultdict(int)`, `map(int, xs)`)
@@ -513,6 +529,94 @@ function lookupName(name: string, state: MemoryState, line: number): RtValue {
     return b.id;
   }
   throw new Error(`NameError: name '${name}' is not defined (line ${line})`);
+}
+
+/** Collect the names assigned anywhere in a function/coroutine body. */
+function collectAssignedNames(body: AstNode[]): Set<string> {
+  const names = new Set<string>();
+  const walk = (node: AstNode): void => {
+    switch (node.kind) {
+      case 'Assign':
+        if (node.target.kind === 'Name') names.add(node.target.id);
+        walk(node.value);
+        break;
+      case 'AugAssign':
+        if (node.target.kind === 'Name') names.add(node.target.id);
+        walk(node.value);
+        break;
+      case 'FunctionDef':
+      case 'CoroutineDef':
+        for (const p of node.params) names.add(p);
+        for (const s of node.body) walk(s);
+        break;
+      case 'For':
+        names.add(node.target);
+        walk(node.iterable);
+        for (const s of node.body) walk(s);
+        break;
+      case 'If':
+        walk(node.test);
+        for (const s of node.body) walk(s);
+        for (const b of node.elifs) { walk(b.test); for (const s of b.body) walk(s); }
+        if (node.elseBody) for (const s of node.elseBody) walk(s);
+        break;
+      case 'While':
+        walk(node.test);
+        for (const s of node.body) walk(s);
+        break;
+      case 'ExprStatement':
+        walk(node.expr);
+        break;
+      case 'Return':
+        if (node.value) walk(node.value);
+        break;
+      case 'Call':
+        walk(node.func);
+        for (const a of node.args) walk(a);
+        break;
+      case 'BinOp':
+        walk(node.left); walk(node.right);
+        break;
+      case 'Compare':
+        walk(node.left); walk(node.right);
+        break;
+      case 'BoolOp':
+        walk(node.left); walk(node.right);
+        break;
+      case 'UnaryOp':
+        walk(node.operand);
+        break;
+      case 'Subscript':
+        walk(node.object);
+        if (node.index) walk(node.index);
+        break;
+      case 'Attribute':
+        walk(node.object);
+        break;
+      case 'List':
+      case 'Tuple':
+      case 'Set':
+        for (const e of node.elts) walk(e);
+        break;
+      case 'Dict':
+        for (const k of node.keys) walk(k);
+        for (const v of node.values) walk(v);
+        break;
+      case 'Slice':
+        walk(node.object);
+        if (node.start) walk(node.start);
+        if (node.stop) walk(node.stop);
+        if (node.step) walk(node.step);
+        break;
+      case 'Await':
+        walk(node.value);
+        break;
+      default:
+        break;
+    }
+  };
+  for (const s of body) walk(s);
+  return names;
 }
 
 /**
@@ -909,6 +1013,23 @@ function callUserFunction(fnId: RtValue, args: RtValue[], state: MemoryState, li
     frame.locals[p] = args[i];
   });
   state.frames.push(frame);
+  // Pre-scope the frame's locals (CPython rule): any name assigned in the body
+  // is local for the whole body, so reading it before assignment is
+  // UnboundLocalError, not a fall-through to the module value (issue #11).
+  const frameKey = name + '@' + (state.frames.length - 1); // top frame's index
+  localAssignmentNames.set(frameKey, collectAssignedNames(body));
+  let result: RtValue;
+  try {
+    result = runFunctionBody(body, state, frame, name);
+  } finally {
+    state.frames.pop();
+    localAssignmentNames.delete(frameKey);
+  }
+  return result;
+}
+
+/** Run a function body, translating the `return` marker into the result. */
+function runFunctionBody(body: AstNode[], state: MemoryState, _frame: Frame, _name: string): RtValue {
   try {
     for (const stmt of body) {
       execStatement(stmt, state);
@@ -917,16 +1038,11 @@ function callUserFunction(fnId: RtValue, args: RtValue[], state: MemoryState, li
       // frame disappears when the call returns.
       recordStep(state);
     }
+    return null;
   } catch (err) {
-    if (err instanceof PyReturn) {
-      state.frames.pop();
-      return err.value;
-    }
-    state.frames.pop();
+    if (err instanceof PyReturn) return err.value;
     throw err;
   }
-  state.frames.pop();
-  return null;
 }
 
 /**
