@@ -115,14 +115,27 @@ export function run(source: string, state: MemoryState): MemoryState {
  * nested in-place mutations. Cheap: containers only, no allocation.
  */
 function refreshReprs(state: MemoryState): void {
-  for (const obj of Object.values(state.heap)) {
+  const seen = new Set<string>();
+  const refresh = (id: string): void => {
+    const obj = state.heap[id];
+    if (!obj || seen.has(id)) return;
+    seen.add(id);
+    // A parent's repr embeds its children's, so refresh nested containers
+    // first; otherwise a mutation deep in the tree (b[0].append) leaves every
+    // ancestor's cached repr stale (issue #2).
+    if (['list', 'tuple', 'set'].includes(obj.type)) {
+      for (const v of obj.value as RtValue[]) if (typeof v === 'string' && state.heap[v]) refresh(v);
+    } else if (obj.type === 'dict' || obj.type === 'defaultdict') {
+      for (const [, v] of dictEntries(obj)) if (typeof v === 'string' && state.heap[v]) refresh(v);
+    }
     if (obj.type === 'list' || obj.type === 'dict' || obj.type === 'tuple' || obj.type === 'set' || obj.type === 'defaultdict') {
       obj.repr = formatObject(obj, state);
     }
     if (obj.type === 'ndarray') {
       obj.repr = numpyRepr(ndarrayWindow(obj.id, state));
     }
-  }
+  };
+  for (const obj of Object.values(state.heap)) refresh(obj.id);
 }
 
 /**
@@ -321,6 +334,21 @@ function execStatement(node: AstNode, state: MemoryState): void {
     case 'AugAssign': {
       const current = readTarget(node.target, state);
       const rhs = evalExpr(node.value, state);
+      // `list += other` is `list.__iadd__`: extend the SAME object so aliases
+      // see it (issue #1). Everything else falls back to read-op-rebind.
+      if (node.op === '+' && typeof current === 'string' && state.heap[current]?.type === 'list') {
+        const target = node.target;
+        if (target.kind === 'Name') {
+          const value = current as string;
+          const src = state.heap[rhs as string];
+          if (!src || !['list', 'tuple', 'set'].includes(src.type)) {
+            throw new Error(`TypeError: can only concatenate list (not "${typeName(rhs, state)}") to list (line ${node.line})`);
+          }
+          (state.heap[value].value as RtValue[]).push(...(src.value as RtValue[]));
+          state.heap[value].repr = formatObject(state.heap[value], state);
+          return;
+        }
+      }
       const combined = binOp(node.op, current, rhs, state, node.line);
       bindTarget(node.target, combined, state);
       return;
@@ -515,7 +543,15 @@ function bindTarget(target: AstNode, value: RtValue, state: MemoryState): void {
       return;
     }
     if (obj.type === 'list') {
-      (obj.value as RtValue[])[index as number] = value;
+      const value_ = obj.value as RtValue[];
+      // Mirror the read path: normalise a negative index and bounds-check, so
+      // `xs[-1] = 9` works and `xs[5] = 1` raises IndexError (issue #8).
+      const i = Number(toInt(index, state, line));
+      const idx = i < 0 ? value_.length + i : i;
+      if (idx < 0 || idx >= value_.length) {
+        throw new Error(`IndexError: list assignment index out of range (line ${line})`);
+      }
+      value_[idx] = value;
       obj.repr = formatObject(obj, state);
       return;
     }
@@ -530,7 +566,7 @@ function bindTarget(target: AstNode, value: RtValue, state: MemoryState): void {
       return;
     }
     if (obj.type === 'dict' || obj.type === 'defaultdict') {
-      const keyRepr = dictKeyRepr(index, state);
+      const keyRepr = dictKeyRepr(index, state, line);
       const entries = dictEntries(obj);
       const existing = entries.find(([k]) => k === keyRepr);
       if (existing) existing[1] = value;
@@ -584,7 +620,7 @@ function evalExpr(node: AstNode, state: MemoryState): RtValue {
       for (let i = 0; i < node.keys.length; i++) {
         const k = evalExpr(node.keys[i], state);
         const v = evalExpr(node.values[i], state);
-        pairs.push([dictKeyRepr(k, state), v]);
+        pairs.push([dictKeyRepr(k, state, node.line), v]);
       }
       const obj = allocObject('dict', pairs, '');
       state.heap[obj.id] = obj;
@@ -1046,7 +1082,7 @@ function callMethod(objId: RtValue, method: string, args: RtValue[], state: Memo
       return null;
     }
     if (method === 'get') {
-      const keyRepr = dictKeyRepr(args[0], state);
+      const keyRepr = dictKeyRepr(args[0], state, line);
       const found = entries.find(([k]) => k === keyRepr);
       return found ? found[1] : (args.length > 1 ? args[1] : null);
     }
@@ -1063,7 +1099,7 @@ function callMethod(objId: RtValue, method: string, args: RtValue[], state: Memo
       return null;
     }
     if (method === 'pop') {
-      const keyRepr = dictKeyRepr(args[0], state);
+      const keyRepr = dictKeyRepr(args[0], state, line);
       const idx = entries.findIndex(([k]) => k === keyRepr);
       if (idx < 0) {
         if (args.length > 1) return args[1];
@@ -2611,8 +2647,25 @@ function formatStr(s: string): string {
 /**
  * Canonical dict key label.
  */
-function dictKeyRepr(k: RtValue, state: MemoryState): string {
+function dictKeyRepr(k: RtValue, state: MemoryState, line: number): string {
+  ensureHashable(k, state, line);
   return displayValue(k, state);
+}
+
+/**
+ * A dict key must be hashable: a list, dict, or set is not, and a tuple is
+ * only hashable if every element is (issue #9). CPython's message names the
+ * unhashable type.
+ */
+function ensureHashable(k: RtValue, state: MemoryState, line: number): void {
+  if (typeof k !== 'string' || !state.heap[k]) return; // primitives are hashable
+  const obj = state.heap[k];
+  if (['list', 'dict', 'set', 'defaultdict'].includes(obj.type)) {
+    throw new Error(`TypeError: unhashable type: '${obj.type}' (line ${line})`);
+  }
+  if (obj.type === 'tuple') {
+    for (const e of obj.value as RtValue[]) ensureHashable(e, state, line);
+  }
 }
 
 /**
@@ -2627,9 +2680,19 @@ function keyToValue(keyRepr: string, state: MemoryState): string {
 }
 
 /**
- * Value equality via display form.
+ * Value equality via display form. Two *sets* are equal when they hold the
+ * same members, regardless of insertion order — a set has no order (issue #10).
  */
 function valuesEqual(a: RtValue, b: RtValue, state: MemoryState): boolean {
+  const oa = typeof a === 'string' ? state.heap[a] : undefined;
+  const ob = typeof b === 'string' ? state.heap[b] : undefined;
+  if (oa && ob && oa.type === 'set' && ob.type === 'set') {
+    const av = oa.value as RtValue[];
+    const bv = ob.value as RtValue[];
+    if (av.length !== bv.length) return false;
+    return av.every((x) => bv.some((y) => valuesEqual(x, y, state)))
+      && bv.every((y) => av.some((x) => valuesEqual(x, y, state)));
+  }
   return displayValue(a, state) === displayValue(b, state);
 }
 
@@ -2873,7 +2936,7 @@ function compareOp(op: string, left: RtValue, right: RtValue, state: MemoryState
         return (container.value as RtValue[]).some((v) => valuesEqual(v, left, state));
       }
       if (container.type === 'dict') {
-        return (container.value as Array<[string, RtValue]>).some(([k]) => k === dictKeyRepr(left, state));
+        return (container.value as Array<[string, RtValue]>).some(([k]) => k === dictKeyRepr(left, state, 0));
       }
       // substring membership: `'a' in 'abc'`
       if (container.type === 'str') {
@@ -2927,7 +2990,7 @@ function subscriptGet(objId: RtValue, index: RtValue, state: MemoryState, line: 
     return (state.heap[v.buffer].value as NumpyBufferValue).data[v.offset + idx]!;
   }
   if (obj.type === 'dict' || obj.type === 'defaultdict') {
-    const keyRepr = dictKeyRepr(index, state);
+    const keyRepr = dictKeyRepr(index, state, line);
     const entries = dictEntries(obj);
     const found = entries.find(([k]) => k === keyRepr);
     if (found) return found[1];

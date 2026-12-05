@@ -147,11 +147,11 @@
     "expect": "parity"
   },
   {
-    "id": "drift-iadd",
-    "note": "CPython list.__iadd__ extends in place, so the alias b sees [1, 2]; the simulator rebinds a to a new list, so b stays [1]. (Phase 3: __iadd__/__imul__)",
+    "id": "list-iadd-in-place",
+    "note": "list += extends in place (list.__iadd__), so an alias sees the growth (issue #1)",
     "source": "a = [1]\nb = a\na += [2]\nprint(b)",
     "expected": { "kind": "ok", "text": "[1, 2]" },
-    "expect": "drift"
+    "expect": "parity"
   },
   {
     "id": "drift-unbound",

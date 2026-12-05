@@ -141,6 +141,30 @@ describe('engine', () => {
     expect(state.heap[state.frames[0].locals.a as string].repr).toBe('[9, 2]');
   });
 
+  test('E3: negative list-index assignment works; out-of-range raises', () => {
+    expect(runFresh('xs = [1, 2]\nxs[-1] = 9\nprint(xs)').stdout).toEqual(['[1, 9]']);
+    expect(() => runFresh('xs = [1, 2]\nxs[5] = 1')).toThrow(/IndexError/);
+  });
+
+  test('E1: list += extends in place so an alias sees it', () => {
+    expect(runFresh('a = [1]\nb = a\na += [2]\nprint(b, a is b)').stdout).toEqual(['[1, 2] True']);
+  });
+
+  test('E2: a nested mutation updates every ancestor container repr', () => {
+    expect(runFresh('a = [[1]]\nb = a.copy()\nb[0].append(2)\nprint(a)').stdout).toEqual(['[[1, 2]]']);
+    expect(runFresh('g = [[0]]\ng[0][0] = 9\nprint(g)').stdout).toEqual(['[[9]]']);
+    expect(runFresh('g = [[0]]\nr = g[0]\nr[0] = 9\nprint(g)').stdout).toEqual(['[[9]]']);
+  });
+
+  test('E4: unhashable dict keys raise TypeError', () => {
+    expect(() => runFresh('d = {}\nd[[1]] = 3')).toThrow(/unhashable/);
+    expect(() => runFresh('d = {}\nd[(1, [2])] = 3')).toThrow(/unhashable/);
+  });
+
+  test('E5: set equality is order-independent', () => {
+    expect(runFresh('print({1, 2} == {2, 1})').stdout).toEqual(['True']);
+  });
+
   test('set literal de-duplicates and keeps set type', () => {
     const state = runFresh('s = {1, 2, 2, 3}');
     const id = state.frames[0].locals.s as string;

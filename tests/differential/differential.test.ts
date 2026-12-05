@@ -51,7 +51,7 @@ describe('differential: TS simulator vs. CPython', () => {
 
   it('the known-drift list is explicit and currently matches the catalog', () => {
     const drifts = CASES.filter((c) => c.expect === 'drift').map((c) => c.id).sort();
-    expect(drifts).toEqual(['drift-iadd', 'drift-unbound', 'float-type']);
+    expect(drifts).toEqual(['drift-unbound', 'float-type']);
   });
 });
 

@@ -81,7 +81,18 @@ Tuples are immutable, so that shared object can never change: there is no in-pla
         difficulty: 3,
         goal: {
           type: 'predicates',
-          predicates: [preds.hasType('s', 'set'), preds.hasRepr('s', '{1, 2, 3}')],
+          predicates: [
+            preds.hasType('s', 'set'),
+            (snap) => {
+              const module = snap.frames[snap.frames.length - 1];
+              const id = module.locals.s;
+              if (typeof id !== 'string' || !snap.heap[id]) return "'s' must be a set.";
+              const members = (snap.heap[id].value as unknown[]).map((v) => snap.heap[v as string]?.repr ?? String(v));
+              const has = (n: string) => members.includes(n);
+              if (members.length !== 3 || !has('1') || !has('2') || !has('3')) return `'s' has ${members.length} member(s), expected exactly {1, 2, 3}.`;
+              return true;
+            },
+          ],
         },
         solution: 's = {1, 2, 2, 3}',
         lesson: `A set literal looks like a dict but has no \`:\`. \`s = {1, 2, 2, 3}\` allocates a **set** heap object holding only the *unique* values: the repeated \`2\` collapses to one.
