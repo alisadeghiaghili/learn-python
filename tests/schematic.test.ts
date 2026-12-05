@@ -101,4 +101,11 @@ describe('renderMarkdown schematic fence', () => {
     expect(html).toContain('<pre class="md-code" data-lang="python">');
     expect(html).not.toContain('<svg');
   });
+
+  test('single-star italics render as <em>, double-star as <strong>', () => {
+    expect(renderMarkdown('this is *italic* text')).toContain('<em>italic</em>');
+    expect(renderMarkdown('this is **bold** text')).toContain('<strong>bold</strong>');
+    // a multiplication sign in prose is not italicised
+    expect(renderMarkdown('n * 2 doubles it')).not.toContain('<em>');
+  });
 });

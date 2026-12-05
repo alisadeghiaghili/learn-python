@@ -24,6 +24,9 @@ function renderInline(raw: string): string {
       let t = escapeHtml(part);
       t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
       t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      // Single-star italics come after bold so ** stays bold. A `*` that is not
+      // a word boundary (e.g. the `n * 2` in code prose) is left alone.
+      t = t.replace(/(^|\s)\*([^*\n]+)\*(?=\s|$|[.,;:!?])/g, '$1<em>$2</em>');
       t = t.replace(
         /\[([^\]]+)\]\(([^)\s]+)\)/g,
         (_m, label: string, href: string) =>
