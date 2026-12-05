@@ -28,6 +28,14 @@ interface PrimitiveView {
   value: unknown;
 }
 
+/** An int is an exact bigint; a float is a JS number keeping its `.`. */
+function numType(v: number | bigint): string {
+  return typeof v === 'bigint' ? 'int' : 'float';
+}
+function numRepr(v: number | bigint): string {
+  return typeof v === 'bigint' ? v.toString() : Number.isInteger(v) ? `${v}.0` : String(v);
+}
+
 /**
  * View of a non-heap (primitive) snapshot slot.
  */
@@ -36,9 +44,8 @@ function primitiveView(slot: unknown): PrimitiveView {
   if (typeof slot === 'boolean') {
     return { type: 'bool', repr: slot ? 'True' : 'False', value: slot };
   }
-  if (typeof slot === 'number') {
-    const isInt = Number.isInteger(slot);
-    return { type: isInt ? 'int' : 'float', repr: String(slot), value: slot };
+  if (typeof slot === 'number' || typeof slot === 'bigint') {
+    return { type: numType(slot), repr: numRepr(slot), value: slot };
   }
   return { type: 'value', repr: String(slot), value: slot };
 }
@@ -134,7 +141,9 @@ function slotView(name: string, snapshot: Snapshot): { type: string; repr: strin
   }
   if (slot === null) return { type: 'NoneType', repr: 'None' };
   if (typeof slot === 'boolean') return { type: 'bool', repr: slot ? 'True' : 'False' };
-  if (typeof slot === 'number') return { type: Number.isInteger(slot) ? 'int' : 'float', repr: String(slot) };
+  if (typeof slot === 'number' || typeof slot === 'bigint') {
+    return { type: typeof slot === 'bigint' ? 'int' : 'float', repr: typeof slot === 'bigint' ? slot.toString() : Number.isInteger(slot) ? `${slot}.0` : String(slot) };
+  }
   if (typeof slot === 'string') return { type: 'str', repr: `'${slot}'` };
   return { type: 'value', repr: String(slot) };
 }

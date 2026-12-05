@@ -16,6 +16,65 @@ import type {
   RtValue,
 } from './types';
 
+/* —— Python number model ——
+ *
+ * `int` and `float` are separate types, as in CPython: an int is exact at any
+ * size (BigInt) and a float keeps its decimal point (JS number, `3.0 !== 3`).
+ * Mixing them follows the promotion rules — int/float arithmetic yields a
+ * float, `//` yields an int for int operands — and any operand that is not a
+ * number raises TypeError instead of silently coercing through JS `Number()`.
+ */
+type Num = bigint | number;
+
+function isPyNumber(v: RtValue): v is Num {
+  return typeof v === 'bigint' || typeof v === 'number';
+}
+
+/** An int/float display form: ints as-is, floats keeping their `.` (3.0, not 3). */
+function fmtNum(v: Num): string {
+  if (typeof v === 'bigint') return v.toString();
+  return Number.isInteger(v) ? `${v}.0` : String(v);
+}
+
+/** The Python type name of a number (`int` / `float`). */
+function numTypeName(v: Num): string {
+  return typeof v === 'bigint' ? 'int' : 'float';
+}
+
+function bigAdd(a: bigint, b: bigint): bigint {
+  return a + b;
+}
+function bigSub(a: bigint, b: bigint): bigint {
+  return a - b;
+}
+function bigMul(a: bigint, b: bigint): bigint {
+  return a * b;
+}
+/** Floor division: int // int stays an int (exact, floor semantics). */
+function bigFloor(a: bigint, b: bigint): bigint {
+  if (b === 0n) throw new Error('ZeroDivisionError: integer division or modulo by zero (line 0)');
+  const q = a / b;
+  return a % b !== 0n && (a < 0n) !== (b < 0n) ? q - 1n : q;
+}
+/** Modulo with the sign of the divisor, like CPython. */
+function bigMod(a: bigint, b: bigint): bigint {
+  if (b === 0n) throw new Error('ZeroDivisionError: integer division or modulo by zero (line 0)');
+  const r = a % b;
+  return r !== 0n && (r < 0n) !== (b < 0n) ? r + b : r;
+}
+function bigPow(a: bigint, b: bigint): Num {
+  if (b < 0n) return Number(a) ** Number(b);
+  let r: bigint = 1n;
+  for (let i = 0n; i < b; i++) r = r * a;
+  return r;
+}
+function bigNeg(a: bigint): bigint {
+  return -a;
+}
+function bigCmp(a: bigint, b: bigint): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /**
  * Evaluate a source chunk against (and mutating) `state`.
  *
@@ -224,17 +283,17 @@ function drainIterable(v: RtValue | null, state: MemoryState, line: number): RtV
  * the canvas (the beginner "here are the numbers you will walk through" picture).
  */
 function makeRange(args: RtValue[], state: MemoryState, line: number): RtValue {
-  const nums = args.map((a) => Math.trunc(derefNumber(a, state)));
-  let start = 0;
-  let stop: number;
-  let step = 1;
+  const nums = args.map((a) => toInt(a, state, line));
+  let start = 0n;
+  let stop: bigint;
+  let step = 1n;
   if (nums.length === 1) stop = nums[0]!;
   else if (nums.length === 2) [start, stop] = [nums[0]!, nums[1]!];
   else if (nums.length === 3) [start, stop, step] = [nums[0]!, nums[1]!, nums[2]!];
   else throw new Error(`TypeError: range() expects 1-3 arguments (line ${line})`);
-  if (step === 0) throw new Error(`ZeroDivisionError: range() step cannot be zero (line ${line})`);
-  const out: number[] = [];
-  if (step > 0) for (let i = start; i < stop; i += step) out.push(i);
+  if (step === 0n) throw new Error(`ValueError: range() step cannot be zero (line ${line})`);
+  const out: bigint[] = [];
+  if (step > 0n) for (let i = start; i < stop; i += step) out.push(i);
   else for (let i = start; i > stop; i += step) out.push(i);
   const obj = allocObject('list', out, formatListLike(out, state, '[', ']'));
   state.heap[obj.id] = obj;
@@ -455,9 +514,8 @@ function bindTarget(target: AstNode, value: RtValue, state: MemoryState): void {
     }
     if (obj.type === 'ndarray') {
       const v = obj.value as NdarrayValue;
-      const n = Number(value);
-      if (Number.isNaN(n)) throw new Error(`TypeError: cannot assign non-number to ndarray (line 0)`);
-      const i = index as number;
+      const n = toFloat(value, state, line);
+      const i = Number(toFloat(index, state, line));
       const data = (state.heap[v.buffer].value as NumpyBufferValue).data;
       data[v.offset + i] = n;
       // A buffer write is seen by every ndarray window over it — refresh them all.
@@ -493,8 +551,9 @@ function evalExpr(node: AstNode, state: MemoryState): RtValue {
     case 'Literal':
       // String literals are heap objects (the thesis: strings are objects), so
       // concatenation, .upper(), indexing, `for`, and `in` all flow through the
-      // single str code path, and the value is visible on the canvas. Numbers,
-      // booleans, and None stay raw in-frame.
+      // single str code path, and the value is visible on the canvas. Ints are
+      // exact BigInts, floats are JS numbers (3.0 stays a float), and booleans
+      // and None stay raw in-frame.
       if (typeof node.value === 'string') return allocString(node.value, state);
       return node.value;
     case 'Name':
@@ -547,8 +606,11 @@ function evalExpr(node: AstNode, state: MemoryState): RtValue {
     case 'UnaryOp': {
       const val = evalExpr(node.operand, state);
       if (node.op === 'not') return !truthy(val, state);
-      if (node.op === '-') return -derefNumber(val, state);
-      return derefNumber(val, state);
+      if (typeof val !== 'bigint' && typeof val !== 'number') {
+        throw new Error(`TypeError: bad operand type for unary ${node.op}: '${typeName(val, state)}' (line ${node.line})`);
+      }
+      if (node.op === '-') return typeof val === 'bigint' ? bigNeg(val) : -val;
+      return val;
     }
     case 'BoolOp': {
       const left = evalExpr(node.left, state);
@@ -622,7 +684,34 @@ function evalCall(node: Extract<AstNode, { kind: 'Call' }>, state: MemoryState):
         : String(args[0]);
     }
     if (name === 'int') {
-      return Math.trunc(derefNumber(args[0], state));
+      if (args.length !== 1) throw new Error(`TypeError: int() takes at most 1 argument (line ${node.line})`);
+      const a = args[0];
+      if (typeof a === 'string' && state.heap[a]?.type === 'str') {
+        const s = (state.heap[a].value as string).trim();
+        const n = Number(s);
+        if (!Number.isInteger(n)) throw new Error(`ValueError: invalid literal for int(): '${s}' (line ${node.line})`);
+        return BigInt(n);
+      }
+      if (typeof a === 'bigint') return a;
+      if (typeof a === 'number') {
+        if (!Number.isFinite(a)) throw new Error(`OverflowError: cannot convert float to int (line ${node.line})`);
+        return BigInt(Math.trunc(a));
+      }
+      if (typeof a === 'boolean') return a ? 1n : 0n;
+      throw new Error(`TypeError: int() argument must be a string or a number, not '${typeName(a, state)}' (line ${node.line})`);
+    }
+    if (name === 'float') {
+      if (args.length !== 1) throw new Error(`TypeError: float() takes at most 1 argument (line ${node.line})`);
+      const a = args[0];
+      if (typeof a === 'string' && state.heap[a]?.type === 'str') {
+        const n = Number((state.heap[a].value as string).trim());
+        if (Number.isNaN(n)) throw new Error(`ValueError: could not convert string to float (line ${node.line})`);
+        return n;
+      }
+      if (typeof a === 'bigint') return Number(a);
+      if (typeof a === 'number') return a;
+      if (typeof a === 'boolean') return a ? 1 : 0;
+      throw new Error(`TypeError: float() argument must be a string or a number, not '${typeName(a, state)}' (line ${node.line})`);
     }
     if (name === 'str') {
       return displayValue(args[0], state);
@@ -632,7 +721,10 @@ function evalCall(node: Extract<AstNode, { kind: 'Call' }>, state: MemoryState):
     }
     if (name === 'abs') {
       if (args.length !== 1) throw new Error(`TypeError: abs() takes exactly one argument (line ${node.line})`);
-      return Math.abs(derefNumber(args[0], state));
+      const a = args[0];
+      if (typeof a === 'bigint') return a < 0n ? -a : a;
+      if (typeof a === 'number') return Math.abs(a);
+      throw new Error(`TypeError: bad operand type for abs(): '${typeName(a, state)}' (line ${node.line})`);
     }
     if (name === 'min' || name === 'max') {
       return minMaxBuiltin(name, args, state, node.line);
@@ -894,7 +986,7 @@ function callMethod(objId: RtValue, method: string, args: RtValue[], state: Memo
       return null;
     }
     if (method === 'insert') {
-      value.splice(Number(args[0]), 0, args[1]);
+      value.splice(Number(toInt(args[0], state, line)), 0, args[1]);
       obj.repr = formatObject(obj, state);
       return null;
     }
@@ -917,7 +1009,11 @@ function callMethod(objId: RtValue, method: string, args: RtValue[], state: Memo
       return clone.id;
     }
     if (method === 'sort') {
-      value.sort((a, b) => Number(a) - Number(b));
+      value.sort((a, b) => {
+        const x = a as number;
+        const y = b as number;
+        return Number(x) - Number(y);
+      });
       obj.repr = formatObject(obj, state);
       return null;
     }
@@ -1163,7 +1259,8 @@ function applyFactory(factory: string, state: MemoryState, line: number): RtValu
     o.repr = formatObject(o, state);
     return o.id;
   }
-  if (factory === 'int' || factory === 'float') return 0;
+  if (factory === 'int') return 0n;
+  if (factory === 'float') return 0;
   if (factory === 'bool') return false;
   if (factory === 'str') {
     const s = allocString('', state);
@@ -1230,12 +1327,21 @@ function stepMapFilter(objId: string, state: MemoryState, line: number): RtValue
     if (state.heap[mf.source] && isIteratorType(state.heap[mf.source].type)) {
       const elem = nextIterator(mf.source, state, line);
       if (!mf.isFilter || truthy(elem, state)) {
-        return mf.isFilter ? elem : applyBuiltinCall(mf.fn, [elem], state, line);
+        return mf.isFilter ? elem : applyFoldBuiltin(mf.fn, [elem], state, line);
       }
     } else {
       throw new Error(`StopIteration (line ${line})`);
     }
   }
+}
+
+/**
+ * Call a `builtin` object (or user function) that operates on *values* (map /
+ * filter / reduce / a function body). Numeric arguments are Python ints, so a
+ * user function like `def add(a, b): return a + b` stays exact for any size.
+ */
+function applyFoldBuiltin(fnId: string, args: RtValue[], state: MemoryState, line: number): RtValue {
+  return applyBuiltinCall(fnId, args.map((a) => (typeof a === 'number' && Number.isInteger(a) ? BigInt(a) : a)), state, line);
 }
 
 /** Call a `builtin` object (or user function) with the given args. */
@@ -1246,8 +1352,8 @@ function applyBuiltinCall(fnId: string, args: RtValue[], state: MemoryState, lin
   if (fn.type === 'builtin') {
     const b = fn.value as string;
     const a = args[0];
-    if (b === 'int') return Math.trunc(derefNumber(a, state));
-    if (b === 'float') return Number(a);
+    if (b === 'int') return toInt(a, state, line);
+    if (b === 'float') return toFloat(a, state, line);
     if (b === 'str') return displayValue(a, state);
     if (b === 'bool') return truthy(a, state);
     if (b === 'list' || b === 'tuple' || b === 'set') {
@@ -1257,7 +1363,11 @@ function applyBuiltinCall(fnId: string, args: RtValue[], state: MemoryState, lin
       return o.id;
     }
     if (b === 'len') return lengthOf(a, state);
-    if (b === 'abs') return Math.abs(derefNumber(a, state));
+    if (b === 'abs') {
+      if (typeof a === 'bigint') return a < 0n ? -a : a;
+      if (typeof a === 'number') return Math.abs(a);
+      throw new Error(`TypeError: bad operand type for abs(): '${typeName(a, state)}' (line ${line})`);
+    }
     throw new Error(`TypeError: builtin '${b}' is not supported here (line ${line})`);
   }
   throw new Error(`TypeError: object of type '${fn.type}' is not callable (line ${line})`);
@@ -1278,15 +1388,18 @@ const CALL_BUILTINS = new Set(['float', 'tuple', 'sum', 'sorted', 'list', 'dict'
 function callBuiltinByName(name: string, args: RtValue[], state: MemoryState, line: number): RtValue {
   switch (name) {
     case 'float': {
+      // Handled by evalCall's `float` branch (with proper type checking).
       if (args.length !== 1) throw new Error(`TypeError: float() takes exactly one argument (line ${line})`);
-      const n = Number(derefNumber(args[0], state));
-      if (Number.isNaN(n)) throw new Error(`TypeError: bad float argument (line ${line})`);
-      return n;
+      return toFloat(args[0], state, line);
     }
     case 'sum': {
       if (args.length < 1 || args.length > 2) throw new Error(`TypeError: sum() takes at most two arguments (line ${line})`);
-      let acc = args.length === 2 ? Number(derefNumber(args[1]!, state)) : 0;
-      for (const e of readNumbers(args[0], state)) acc += e;
+      const acc0 = args.length === 2 ? args[1]! : 0n;
+      if (!isPyNumber(acc0)) throw new Error(`TypeError: sum() start value must be a number (line ${line})`);
+      let acc: Num = acc0;
+      for (const e of readNumbers(args[0], state)) {
+        acc = typeof acc === 'number' || typeof e === 'number' ? Number(acc) + Number(e) : (acc as bigint) + (e as bigint);
+      }
       return acc;
     }
     case 'sorted': {
@@ -1306,7 +1419,10 @@ function callBuiltinByName(name: string, args: RtValue[], state: MemoryState, li
       // common ones so a future edit that moves them still works.
       if (name === 'abs') {
         if (args.length !== 1) throw new Error(`TypeError: abs() takes exactly one argument (line ${line})`);
-        return Math.abs(derefNumber(args[0], state));
+        const a = args[0];
+        if (typeof a === 'bigint') return a < 0n ? -a : a;
+        if (typeof a === 'number') return Math.abs(a);
+        throw new Error(`TypeError: bad operand type for abs(): '${typeName(a, state)}' (line ${line})`);
       }
       if (name === 'min' || name === 'max') return minMaxBuiltin(name, args, state, line);
       throw new Error(`TypeError: object is not callable (line ${line})`);
@@ -1315,30 +1431,34 @@ function callBuiltinByName(name: string, args: RtValue[], state: MemoryState, li
 
 /** `min`/`max` — either one iterable (`min([3,1,2])`) or a spread of values (`min(3,1,2)`). */
 function minMaxBuiltin(name: string, args: RtValue[], state: MemoryState, line: number): RtValue {
-  let nums: number[];
+  let nums: Num[];
   if (args.length === 1) {
     nums = readNumbers(args[0]!, state);
   } else {
     if (args.length === 0) throw new Error(`TypeError: ${name}() expected at least one argument, got 0 (line ${line})`);
     nums = args.map((a) => {
-      const n = Number(derefNumber(a, state));
-      if (Number.isNaN(n)) throw new Error(`TypeError: ${name}() argument is not a number (line ${line})`);
-      return n;
+      if (!isPyNumber(a)) throw new Error(`TypeError: ${name}() argument '${typeName(a, state)}' is not a number (line ${line})`);
+      return a;
     });
   }
   if (nums.length === 0) throw new Error(`ValueError: ${name}() arg is an empty sequence (line ${line})`);
-  return name === 'min' ? Math.min(...nums) : Math.max(...nums);
+  const less = (x: Num, y: Num): boolean =>
+    typeof x === 'bigint' && typeof y === 'bigint' ? x < y : Number(x) < Number(y);
+  const greater = (x: Num, y: Num): boolean =>
+    typeof x === 'bigint' && typeof y === 'bigint' ? x > y : Number(x) > Number(y);
+  return name === 'min'
+    ? nums.reduce((best, cur) => (less(cur, best) ? cur : best))
+    : nums.reduce((best, cur) => (greater(cur, best) ? cur : best));
 }
 
 /** Read the numeric elements of a container (list/tuple/set) or a range. */
-function readNumbers(v: RtValue, state: MemoryState): number[] {
+function readNumbers(v: RtValue, state: MemoryState): Num[] {
   if (typeof v !== 'string' || !state.heap[v]) throw new Error('TypeError: expected a list of numbers');
   const obj = state.heap[v];
   if (['list', 'tuple', 'set'].includes(obj.type)) {
     return (obj.value as RtValue[]).map((e) => {
-      const n = Number(e);
-      if (Number.isNaN(n)) throw new Error('TypeError: expected numeric values');
-      return n;
+      if (!isPyNumber(e)) throw new Error(`TypeError: expected numeric values, got ${typeName(e, state)}`);
+      return e;
     });
   }
   throw new Error(`TypeError: ${obj.type} is not an iterable of numbers`);
@@ -1347,9 +1467,14 @@ function readNumbers(v: RtValue, state: MemoryState): number[] {
 /** `sorted(xs)` → a new list, ascending (numeric or lexicographic by display). */
 function sortedBuiltin(v: RtValue, state: MemoryState, line: number): RtValue {
   const items = drainIterable(v, state, line);
-  const allNumeric = items.length > 0 && items.every((e) => Number.isFinite(Number(derefNumber(e, state))));
+  const allNumeric = items.length > 0 && items.every((e) => isPyNumber(e));
   const sortedItems = [...items].sort(allNumeric
-    ? (a, b) => Number(derefNumber(a, state)) - Number(derefNumber(b, state))
+    ? (a, b) => {
+        const x = a as Num;
+        const y = b as Num;
+        if (typeof x === 'bigint' && typeof y === 'bigint') return bigCmp(x, y);
+        return Number(x) - Number(y);
+      }
     : (a, b) => displayValue(a, state).localeCompare(displayValue(b, state)));
   const o = allocObject('list', sortedItems, '');
   state.heap[o.id] = o;
@@ -1374,7 +1499,7 @@ function reduce(args: RtValue[], state: MemoryState, line: number): RtValue {
       if (acc === undefined) throw new Error(`TypeError: reduce() of empty iterable with no initial value (line ${line})`);
       return acc;
     }
-    acc = acc === undefined ? elem : applyBuiltinCall(fn, [acc, elem], state, line);
+    acc = acc === undefined ? elem : applyFoldBuiltin(fn, [acc, elem], state, line);
   }
 }
 
@@ -1460,8 +1585,8 @@ function ndarraySlice(ndId: string, start: RtValue, stop: RtValue, state: Memory
   if (!nd || nd.type !== 'ndarray') throw new Error(`TypeError: ${typeName(ndId, state)} is not sliceable (line ${line})`);
   const v = nd.value as NdarrayValue;
   const full = (state.heap[v.buffer].value as NumpyBufferValue).data;
-  const s = start === null ? 0 : Number(start);
-  const e = stop === null ? v.shape : Number(stop);
+  const s = start === null ? 0 : Number(toInt(start, state, line));
+  const e = stop === null ? v.shape : Number(toInt(stop, state, line));
   const offset = v.offset + s;
   const shape = Math.max(0, e - s);
   const obj = allocObject('ndarray', { buffer: v.buffer, offset, shape, dtype: v.dtype, view: true } as NdarrayValue, '');
@@ -1478,8 +1603,7 @@ function ndarraySlice(ndId: string, start: RtValue, stop: RtValue, state: Memory
 function vecAdd(left: RtValue, right: RtValue, state: MemoryState, line: number): RtValue {
   const a = state.heap[left as string];
   if (!a || a.type !== 'ndarray') throw new Error(`TypeError: unsupported operand (line ${line})`);
-  const b = Number(right);
-  if (Number.isNaN(b)) throw new Error(`TypeError: cannot add ${typeName(right, state)} to ndarray (line ${line})`);
+  const b = toFloat(right, state, line);
   const data = ndarrayWindow(left as string, state).map((n) => n + b);
   const bufId = makeBuffer(data, 'float64', state);
   const obj = allocObject('ndarray', { buffer: bufId, offset: 0, shape: data.length, dtype: 'float64', view: false } as NdarrayValue, '');
@@ -1593,8 +1717,7 @@ function makeTask(args: RtValue[], state: MemoryState, line: number): RtValue {
 function asyncSleep(args: RtValue[], state: MemoryState, line: number): RtValue {
   void state; // sleep is a no-op builtin — the waiting is the surrounding `await`
   if (args.length !== 1) throw new Error(`TypeError: sleep() takes one argument (line ${line})`);
-  const secs = Number(args[0]);
-  if (Number.isNaN(secs)) throw new Error(`TypeError: sleep() takes a number (line ${line})`);
+  toFloat(args[0], state, line);
   return null;
 }
 
@@ -2234,8 +2357,7 @@ function frameLocRow(objId: string, key: RtValue, state: MemoryState, line: numb
 
 /** `df.iloc[i]` / `s.iloc[i]` → a live position-based row view. */
 function frameIlocRow(objId: string, i0: RtValue, state: MemoryState, line: number): RtValue {
-  const i = Number(i0);
-  if (Number.isNaN(i)) throw new Error(`TypeError: iloc takes an integer (line ${line})`);
+  const i = Number(toInt(i0, state, line));
   const obj = state.heap[objId];
   if (!obj) throw new Error(`TypeError: bad iloc target (line ${line})`);
 
@@ -2274,8 +2396,8 @@ function frameIlocRow(objId: string, i0: RtValue, state: MemoryState, line: numb
 function frameIlocSlice(objId: string, start: RtValue, stop: RtValue, state: MemoryState, line: number): RtValue {
   const obj = state.heap[objId];
   if (!obj) throw new Error(`TypeError: bad iloc target (line ${line})`);
-  const a = start === null ? 0 : Number(start);
-  let e = stop === null ? 0 : Number(stop);
+  const a = start === null ? 0 : Number(toInt(start, state, line));
+  let e = stop === null ? 0 : Number(toInt(stop, state, line));
 
   if (obj.type === 'series') {
     const s = obj.value as PandasSeriesValue;
@@ -2323,7 +2445,7 @@ function frameIlocSlice(objId: string, start: RtValue, stop: RtValue, state: Mem
 
 /** `s.iloc[i] = v` / `df.iloc[i] = v` → write through the shared buffer. */
 function frameIlocSet(objId: string, i0: RtValue, value: RtValue, state: MemoryState, line: number): void {
-  const i = Number(i0);
+  const i = Number(toInt(i0, state, line));
   const obj = state.heap[objId];
   if (!obj) throw new Error(`TypeError: bad iloc target (line ${line})`);
   if (obj.type === 'series') {
@@ -2332,7 +2454,7 @@ function frameIlocSet(objId: string, i0: RtValue, value: RtValue, state: MemoryS
     const idx = i < 0 ? n + i : i;
     if (idx < 0 || idx >= n) throw new Error(`IndexError: iloc out of range (line ${line})`);
     const data = (state.heap[s.buffer].value as PandasBufferValue).data;
-    data[s.offset + idx] = Number(value);
+    data[s.offset + idx] = toFloat(value, state, line);
     obj.repr = pandasRepr('series', s, state);
     return;
   }
@@ -2347,7 +2469,7 @@ function frameIlocSet(objId: string, i0: RtValue, value: RtValue, state: MemoryS
     const cells = listObj.value as RtValue[];
     const rowStart = frameRowStart(f);
     const data = (state.heap[f.buffer].value as PandasBufferValue).data;
-    for (let c = 0; c < f.columns.length; c++) data[(rowStart + idx) * f.columns.length + c] = Number(cells[c] ?? 0);
+    for (let c = 0; c < f.columns.length; c++) data[(rowStart + idx) * f.columns.length + c] = toFloat(cells[c] ?? 0, state, line);
     obj.repr = pandasRepr('dataframe', f, state);
     return;
   }
@@ -2440,7 +2562,7 @@ function frameSetColumn(dfId: string, colKey: RtValue, value: RtValue, state: Me
   const ci = f.columns.indexOf(col);
   const rowStart = frameRowStart(f);
   const data = (state.heap[f.buffer].value as PandasBufferValue).data;
-  for (let r = 0; r < nRows; r++) data[(rowStart + r) * f.columns.length + ci] = Number(cells[r] ?? 0);
+  for (let r = 0; r < nRows; r++) data[(rowStart + r) * f.columns.length + ci] = toFloat(cells[r] ?? 0, state, line);
   state.heap[dfId].repr = pandasRepr('dataframe', f, state);
 }
 
@@ -2511,7 +2633,7 @@ function findIndexOfValue(arr: RtValue[], target: RtValue, state: MemoryState): 
 }
 
 function truthy(v: RtValue, state: MemoryState): boolean {
-  if (v === null || v === false || v === 0 || v === '') return false;
+  if (v === null || v === false || v === 0 || v === 0n || v === '') return false;
   if (typeof v === 'string' && state.heap[v]) {
     const obj = state.heap[v];
     if (obj.type === 'list' || obj.type === 'tuple' || obj.type === 'set') return (obj.value as RtValue[]).length > 0;
@@ -2521,26 +2643,54 @@ function truthy(v: RtValue, state: MemoryState): boolean {
   return Boolean(v);
 }
 
-function derefNumber(v: RtValue, state: MemoryState): number {
-  // A string is a heap object now; dereference to its text so `int('3')`,
-  // arithmetic, and `range`-style numeric coercion still read the value, not the
-  // object id.
+/**
+ * Coerce a runtime value to a float for numeric contexts that always produce a
+ * float (index math, numpy/pandas buffers, `float()`). Strings dereference to
+ * their text; booleans count as 0/1. A non-numeric operand raises TypeError,
+ * like CPython, instead of coercing silently.
+ */
+function toFloat(v: RtValue, state: MemoryState, line: number): number {
   if (typeof v === 'string' && state.heap[v]?.type === 'str') {
-    return Number(state.heap[v].value);
+    const n = Number(state.heap[v].value);
+    if (Number.isNaN(n)) throw new Error(`TypeError: bad float argument (line ${line})`);
+    return n;
   }
-  return Number(v);
+  if (typeof v === 'bigint') return Number(v);
+  if (typeof v === 'number') return v;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  throw new Error(`TypeError: bad float argument (line ${line})`);
 }
 
-function lengthOf(v: RtValue, state: MemoryState): number {
+/**
+ * Coerce a runtime value to an exact int for index math. `int(3.0)` truncates
+ * (float → int); an int stays an int. Non-numeric operands raise TypeError.
+ */
+function toInt(v: RtValue, state: MemoryState, line: number): bigint {
+  if (typeof v === 'string' && state.heap[v]?.type === 'str') {
+    const s = state.heap[v].value;
+    const n = Number(s);
+    if (!Number.isInteger(n)) throw new Error(`TypeError: bad int argument (line ${line})`);
+    return BigInt(n);
+  }
+  if (typeof v === 'bigint') return v;
+  if (typeof v === 'number') {
+    if (!Number.isFinite(v)) throw new Error(`OverflowError: cannot convert float to int (line ${line})`);
+    return BigInt(Math.trunc(v));
+  }
+  if (typeof v === 'boolean') return v ? 1n : 0n;
+  throw new Error(`TypeError: bad int argument (line ${line})`);
+}
+
+function lengthOf(v: RtValue, state: MemoryState): bigint {
   if (typeof v === 'string' && state.heap[v]) {
     const obj = state.heap[v];
-    if (['list', 'tuple', 'set', 'dict'].includes(obj.type)) return (obj.value as unknown[]).length;
-    if (obj.type === 'defaultdict') return dictEntries(obj).length;
-    if (obj.type === 'ndarray') return (obj.value as NdarrayValue).shape;
-    if (obj.type === 'str') return (obj.value as string).length;
+    if (['list', 'tuple', 'set', 'dict'].includes(obj.type)) return BigInt((obj.value as unknown[]).length);
+    if (obj.type === 'defaultdict') return BigInt(dictEntries(obj).length);
+    if (obj.type === 'ndarray') return BigInt((obj.value as NdarrayValue).shape);
+    if (obj.type === 'str') return BigInt((obj.value as string).length);
   }
-  if (typeof v === 'string') return v.length;
-  throw new Error(`TypeError: object has no len()`);
+  if (typeof v === 'string') return BigInt(v.length);
+  throw new Error(`TypeError: object of type '${typeName(v, state)}' has no len() (line 0)`);
 }
 
 /**
@@ -2561,9 +2711,8 @@ function readNumberSeries(v: RtValue, state: MemoryState): number[] {
     const obj = state.heap[v];
     if (['list', 'tuple', 'set'].includes(obj.type)) {
       return (obj.value as RtValue[]).map((e) => {
-        const n = Number(e);
-        if (Number.isNaN(n)) throw new Error('TypeError: expected numeric points');
-        return n;
+        if (!isPyNumber(e)) throw new Error(`TypeError: expected numeric points, got ${typeName(e, state)}`);
+        return Number(e);
       });
     }
     throw new Error(`TypeError: ${obj.type} is not an iterable of numbers`);
@@ -2611,7 +2760,7 @@ function typeName(v: RtValue, state: MemoryState): string {
   if (typeof v === 'string' && state.heap[v]) return state.heap[v].type;
   if (v === null) return 'NoneType';
   if (typeof v === 'boolean') return 'bool';
-  if (typeof v === 'number') return Number.isInteger(v) ? 'int' : 'float';
+  if (isPyNumber(v)) return numTypeName(v);
   return typeof v;
 }
 
@@ -2624,7 +2773,7 @@ function binOp(op: string, left: RtValue, right: RtValue, state: MemoryState, li
   if (op === '+' && (lt === 'ndarray' || rt === 'ndarray')) {
     const scalar = lt === 'ndarray' ? right : left;
     const arr = lt === 'ndarray' ? left : right;
-    if (typeof scalar !== 'number') throw new Error(`TypeError: unsupported operand for + (line ${line})`);
+    if (!isPyNumber(scalar)) throw new Error(`TypeError: unsupported operand for + (line ${line})`);
     return vecAdd(arr, scalar, state, line);
   }
 
@@ -2651,28 +2800,50 @@ function binOp(op: string, left: RtValue, right: RtValue, state: MemoryState, li
     return obj.id;
   }
   if (op === '*' && lt === 'str' && rt === 'int') {
-    return allocString((state.heap[left as string].value as string).repeat(Number(right)), state);
+    const n = toInt(right, state, line);
+    if (n < 0n) throw new Error(`TypeError: string repetition must be non-negative (line ${line})`);
+    return allocString((state.heap[left as string].value as string).repeat(Number(n)), state);
   }
 
-  const a = Number(left);
-  const b = Number(right);
-  switch (op) {
-    case '+': return a + b;
-    case '-': return a - b;
-    case '*': return a * b;
-    case '/':
-      if (b === 0) throw new Error(`ZeroDivisionError: division by zero (line ${line})`);
-      return a / b;
-    case '//':
-      if (b === 0) throw new Error(`ZeroDivisionError: integer division or modulo by zero (line ${line})`);
-      return Math.floor(a / b);
-    case '%':
-      if (b === 0) throw new Error(`ZeroDivisionError: integer division or modulo by zero (line ${line})`);
-      return ((a % b) + b) % b;
-    case '**': return a ** b;
-    default:
-      throw new Error(`RuntimeError: unsupported operator ${op} (line ${line})`);
+  // Numeric operands: enforce Python's type rules. A non-number on either side
+  // is a TypeError (e.g. `list * list`, `1 + 'a'`), and int/float follow the
+  // promotion rules — int+int stays exact, mixing in a float yields a float.
+  const numericOps = new Set(['+', '-', '*', '/', '//', '%', '**']);
+  if (numericOps.has(op)) {
+    if (!isPyNumber(left) || !isPyNumber(right)) {
+      throw new Error(
+        `TypeError: unsupported operand type(s) for ${op}: '${typeName(left, state)}' and '${typeName(right, state)}' (line ${line})`,
+      );
+    }
+    const l = left as Num;
+    const r = right as Num;
+    const bothInt = typeof l === 'bigint' && typeof r === 'bigint';
+    if (bothInt) {
+      // int + int / - / * / // / % / ** stay exact bigints (true division / is a float).
+      if (op === '+') return bigAdd(l, r);
+      if (op === '-') return bigSub(l, r);
+      if (op === '*') return bigMul(l, r);
+      if (op === '//') return bigFloor(l, r);
+      if (op === '%') return bigMod(l, r);
+      if (op === '**') return bigPow(l, r);
+      if (r === 0n) throw new Error(`ZeroDivisionError: division by zero (line ${line})`);
+      return Number(l) / Number(r); // /
+    }
+    const a = typeof l === 'bigint' ? Number(l) : l;
+    const b = typeof r === 'bigint' ? Number(r) : r;
+    if (b === 0) throw new Error(`ZeroDivisionError: division by zero (line ${line})`);
+    switch (op) {
+      case '+': return a + b;
+      case '-': return a - b;
+      case '*': return a * b;
+      case '/': return a / b;
+      case '//': return Math.floor(a / b);
+      case '%': return a - Math.floor(a / b) * b; // result takes the divisor's sign
+      case '**': return a ** b;
+    }
   }
+
+  throw new Error(`RuntimeError: unsupported operator ${op} (line ${line})`);
 }
 
 function compareOp(op: string, left: RtValue, right: RtValue, state: MemoryState): boolean {
@@ -2699,16 +2870,22 @@ function compareOp(op: string, left: RtValue, right: RtValue, state: MemoryState
     // right was a raw value (defensive; strings are heap objects now)
     if (typeof right === 'string' && typeof left === 'string') return right.includes(left);
   }
-  const a = Number(left);
-  const b = Number(right);
-  switch (op) {
-    case '<': return a < b;
-    case '<=': return a <= b;
-    case '>': return a > b;
-    case '>=': return a >= b;
-    default:
-      return false;
+  // Ordering comparisons need numeric operands of a comparable kind.
+  if (['<', '<=', '>', '>='].includes(op)) {
+    if (!isPyNumber(left) || !isPyNumber(right)) {
+      throw new Error(
+        `TypeError: '<' not supported between instances of '${typeName(left, state)}' and '${typeName(right, state)}' (line 0)`,
+      );
+    }
+    const l = left as Num;
+    const r = right as Num;
+    const c = typeof l === 'bigint' && typeof r === 'bigint' ? bigCmp(l, r) : Number(l) - Number(r);
+    if (op === '<') return c < 0;
+    if (op === '<=') return c <= 0;
+    if (op === '>') return c > 0;
+    return c >= 0;
   }
+  return false;
 }
 
 function subscriptGet(objId: RtValue, index: RtValue, state: MemoryState, line: number): RtValue {
@@ -2720,7 +2897,7 @@ function subscriptGet(objId: RtValue, index: RtValue, state: MemoryState, line: 
   }
   if (obj.type === 'list' || obj.type === 'tuple') {
     const value = obj.value as RtValue[];
-    const i = Number(index);
+    const i = Number(toInt(index, state, line));
     const idx = i < 0 ? value.length + i : i;
     if (idx < 0 || idx >= value.length) {
       throw new Error(`IndexError: index out of range (line ${line})`);
@@ -2729,7 +2906,7 @@ function subscriptGet(objId: RtValue, index: RtValue, state: MemoryState, line: 
   }
   if (obj.type === 'ndarray') {
     const v = obj.value as NdarrayValue;
-    const i = Number(index);
+    const i = Number(toInt(index, state, line));
     const idx = i < 0 ? v.shape + i : i;
     if (idx < 0 || idx >= v.shape) throw new Error(`IndexError: index out of range (line ${line})`);
     return (state.heap[v.buffer].value as NumpyBufferValue).data[v.offset + idx]!;
@@ -2748,7 +2925,7 @@ function subscriptGet(objId: RtValue, index: RtValue, state: MemoryState, line: 
     return created;
   }
   if (obj.type === 'str') {
-    const i = Number(index);
+    const i = Number(toInt(index, state, line));
     const s = obj.value as string;
     const idx = i < 0 ? s.length + i : i;
     if (idx < 0 || idx >= s.length) throw new Error(`IndexError: string index out of range (line ${line})`);
@@ -2761,12 +2938,12 @@ function sliceGet(objId: RtValue, start: RtValue, stop: RtValue, step: RtValue |
   const obj = state.heap[objId as string];
   if (!obj) throw new Error(`TypeError: object is not sliceable (line ${line})`);
   if (step !== null) {
-    const st = Math.trunc(Number(step));
+    const st = Number(toInt(step, state, line));
     if (st === 0) throw new Error(`ValueError: slice step cannot be zero (line ${line})`);
     const length = obj.type === 'str' ? (obj.value as string).length : (obj.value as RtValue[]).length;
     const [lo, hi] = st > 0
-      ? [start === null ? 0 : Math.trunc(Number(start)), stop === null ? length : Math.trunc(Number(stop))]
-      : [start === null ? length - 1 : Math.trunc(Number(start)), stop === null ? -1 : Math.trunc(Number(stop))];
+      ? [start === null ? 0 : Number(toInt(start, state, line)), stop === null ? length : Number(toInt(stop, state, line))]
+      : [start === null ? length - 1 : Number(toInt(start, state, line)), stop === null ? -1 : Number(toInt(stop, state, line))];
     const idx: number[] = [];
     if (st > 0) for (let i = Math.max(0, lo); i < Math.min(length, hi); i += st) idx.push(i);
     else for (let i = Math.max(0, lo); i > Math.max(-1, hi); i += st) idx.push(i);
@@ -2783,10 +2960,10 @@ function sliceGet(objId: RtValue, start: RtValue, stop: RtValue, step: RtValue |
     }
     throw new Error(`TypeError: '${obj.type}' object is not sliceable (line ${line})`);
   }
-  const s = start === null ? 0 : Number(start);
+  const s = start === null ? 0 : Number(toInt(start, state, line));
   const e = stop === null
     ? (obj.type === 'str' ? (obj.value as string).length : (obj.value as RtValue[]).length)
-    : Number(stop);
+    : Number(toInt(stop, state, line));
   if (obj.type === 'list' || obj.type === 'tuple') {
     const elts = (obj.value as RtValue[]).slice(s, e);
     const out = allocObject(obj.type, elts, '');
@@ -2843,7 +3020,7 @@ export function liveRepr(obj: HeapObject, state: MemoryState): string {
 export function displayValue(v: RtValue, state: MemoryState): string {
   if (v === null) return 'None';
   if (typeof v === 'boolean') return v ? 'True' : 'False';
-  if (typeof v === 'number') return String(v);
+  if (isPyNumber(v)) return fmtNum(v);
   if (typeof v === 'string' && state.heap[v]) {
     return liveRepr(state.heap[v], state);
   }
@@ -2857,7 +3034,7 @@ export function displayValue(v: RtValue, state: MemoryState): string {
 function printArg(v: RtValue, state: MemoryState): string {
   if (v === null) return 'None';
   if (typeof v === 'boolean') return v ? 'True' : 'False';
-  if (typeof v === 'number') return String(v);
+  if (isPyNumber(v)) return fmtNum(v);
   if (typeof v === 'string' && state.heap[v]) {
     const obj = state.heap[v];
     return obj.type === 'str' ? (obj.value as string) : liveRepr(obj, state);

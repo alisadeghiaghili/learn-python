@@ -126,6 +126,27 @@
     "expect": "parity"
   },
   {
+    "id": "big-int-exact",
+    "note": "int has unlimited precision: 2 ** 100 is exact (issue #12)",
+    "source": "print(2 ** 100)",
+    "expected": { "kind": "ok", "text": "1267650600228229401496703205376" },
+    "expect": "parity"
+  },
+  {
+    "id": "float-type",
+    "note": "int and float are separate types; 3.0 is a float, not int 3 (issue #12)",
+    "source": "print(type(3.0))\nprint(3.0)",
+    "expected": { "kind": "ok", "text": "<class 'float'>\n3.0" },
+    "expect": "drift"
+  },
+  {
+    "id": "list-mul-list-typeerror",
+    "note": "multiplying a sequence by a non-int raises TypeError, not NaN (issue #12)",
+    "source": "def sq(n):\n    return n * n\nprint(sq([1, 2]))",
+    "expected": { "kind": "exc", "excType": "TypeError" },
+    "expect": "parity"
+  },
+  {
     "id": "drift-iadd",
     "note": "CPython list.__iadd__ extends in place, so the alias b sees [1, 2]; the simulator rebinds a to a new list, so b stays [1]. (Phase 3: __iadd__/__imul__)",
     "source": "a = [1]\nb = a\na += [2]\nprint(b)",

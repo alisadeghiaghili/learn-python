@@ -8,8 +8,11 @@
  * A value held by a name. Primitives are stored directly; mutable containers,
  * strings, and functions live on the heap and are referenced by an `obj_` id
  * string. So `string` here means *either* a heap id or a raw string literal.
+ *
+ * Numbers follow Python's model: an `int` is an exact `bigint` (unbounded
+ * precision) and a `float` is a JS `number` (3.0 stays a float, not an int).
  */
-export type RtValue = number | string | boolean | null;
+export type RtValue = number | bigint | string | boolean | null;
 
 /** The code payload of a heap function object. */
 export interface FunctionCode {

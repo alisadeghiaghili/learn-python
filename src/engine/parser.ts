@@ -480,7 +480,9 @@ class Parser {
     if (tok.type === 'NUMBER') {
       this.next();
       const raw = tok.value.replace(/_/g, '');
-      const value = raw.includes('.') ? Number(raw) : parseInt(raw, 10);
+      // int literals are exact BigInts (2 ** 100 stays exact); float literals
+      // are JS numbers, so 3.0 keeps its decimal point and its float type.
+      const value = raw.includes('.') ? Number(raw) : BigInt(raw);
       return { kind: 'Literal', value, line: tok.line };
     }
     if (tok.type === 'STRING') {

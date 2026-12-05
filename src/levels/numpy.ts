@@ -205,7 +205,7 @@ The canvas makes it unavoidable: one buffer box, two windows, one write, two obs
             preds.isNdarray('b'),
             preds.hasRepr('b', '[2. 3. 4.]'),
             preds.independentBuffer('a', 'b'),
-            preds.hasRepr('s', '9'),
+            preds.hasRepr('s', '9.0'),
           ],
         },
         solution: 'b = a + 1\ns = b.sum()',

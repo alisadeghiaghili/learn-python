@@ -11,8 +11,33 @@ import { checkGoal, preds, deepEqual } from '../src/engine/checks';
 describe('engine', () => {
   test('literal assignment binds name and allocates primitives without heap for ints', () => {
     const state = runFresh('x = 3');
-    expect(state.frames[0].locals.x).toBe(3);
+    expect(state.frames[0].locals.x).toBe(3n);
     expect(displayValue(state.frames[0].locals.x, state)).toBe('3');
+  });
+
+  test('a float literal stays a float (3.0 !== 3)', () => {
+    const state = runFresh('y = 3.0');
+    expect(state.frames[0].locals.y).toBe(3.0);
+    expect(displayValue(state.frames[0].locals.y, state)).toBe('3.0');
+    const typed = runFresh('y = 3.0\nprint(type(y))');
+    expect(typed.stdout).toEqual(['float']);
+  });
+
+  test('big ints are exact (2 ** 100)', () => {
+    const state = runFresh('print(2 ** 100)');
+    expect(state.stdout).toEqual(['1267650600228229401496703205376']);
+  });
+
+  test('list * list raises TypeError (not NaN)', () => {
+    expect(() => runFresh('def sq(n):\n    return n * n\nprint(sq([1, 2]))')).toThrow(/TypeError/);
+  });
+
+  test('int and float are distinct types (3.0 is not int 3)', () => {
+    const goal = { type: 'vars' as const, vars: { x: { type: 'int', repr: '3' } } };
+    const floatState = runFresh('x = 3.');
+    const r = checkGoal(goal, snapshot(floatState), floatState);
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/expected int/);
   });
 
   test('list allocation creates heap object and reference edge', () => {
@@ -44,13 +69,13 @@ describe('engine', () => {
 
   test('dict create, setitem, get', () => {
     const state = runFresh("d = {'k': 1}\nd['k'] = 2\nx = d['k']");
-    expect(state.frames[0].locals.x).toBe(2);
+    expect(state.frames[0].locals.x).toBe(2n);
     expect(state.heap[state.frames[0].locals.d as string].repr).toBe("{'k': 2}");
   });
 
   test('function call pushes frame and return value', () => {
     const state = runFresh('def add(a, b):\n    return a + b\n\nr = add(2, 3)');
-    expect(state.frames[0].locals.r).toBe(5);
+    expect(state.frames[0].locals.r).toBe(5n);
     expect(state.frames.length).toBe(1);
   });
 
@@ -300,8 +325,8 @@ describe('iterators (Phase 0b)', () => {
 
   test('next() advances the iterator one step at a time', () => {
     const state = runFresh('xs = [1, 2, 3]\nit = iter(xs)\na = next(it)\nb = next(it)');
-    expect(state.frames[0].locals.a).toBe(1);
-    expect(state.frames[0].locals.b).toBe(2);
+    expect(state.frames[0].locals.a).toBe(1n);
+    expect(state.frames[0].locals.b).toBe(2n);
     const it = state.frames[0].locals.it as string;
     expect((state.heap[it].value as { index: number }).index).toBe(2);
   });
@@ -334,7 +359,7 @@ describe('iterators (Phase 0b)', () => {
 
   test('iter() works over tuples too', () => {
     const state = runFresh('it = iter((7, 8, 9))\na = next(it)');
-    expect(state.frames[0].locals.a).toBe(7);
+    expect(state.frames[0].locals.a).toBe(7n);
   });
 
   test('iter() of a non-iterable raises TypeError', () => {
@@ -376,7 +401,7 @@ describe('defaultdict + functional (Phase 0c/0d)', () => {
   test('defaultdict(int) auto-defaults missing keys to 0', () => {
     const state = runFresh("import collections as c\nd = c.defaultdict(int)\nk = d['missing']");
     const d = state.frames[0].locals.d as string;
-    expect(state.frames[0].locals.k).toBe(0);
+    expect(state.frames[0].locals.k).toBe(0n);
     expect(state.heap[d].type).toBe('defaultdict');
     expect(state.heap[d].repr).toBe("{'missing': 0}");
   });
@@ -390,7 +415,7 @@ describe('defaultdict + functional (Phase 0c/0d)', () => {
 
   test('setitem on defaultdict stores the given value', () => {
     const state = runFresh("import collections as c\nd = c.defaultdict(int)\nd['a'] = 5\nx = d['a']");
-    expect(state.frames[0].locals.x).toBe(5);
+    expect(state.frames[0].locals.x).toBe(5n);
     expect(state.heap[state.frames[0].locals.d as string].repr).toBe("{'a': 5}");
   });
 
@@ -398,21 +423,21 @@ describe('defaultdict + functional (Phase 0c/0d)', () => {
     const state = runFresh("xs = ['1', '2']\nms = map(int, xs)\na = next(ms)");
     const ms = state.frames[0].locals.ms as string;
     expect(state.heap[ms].type).toBe('mapiter');
-    expect(state.frames[0].locals.a).toBe(1);
+    expect(state.frames[0].locals.a).toBe(1n);
   });
 
   test('filter keeps only truthy elements', () => {
     const state = runFresh('xs = [0, 1, 2, 3]\nfs = filter(bool, xs)\na = next(fs)');
     const fs = state.frames[0].locals.fs as string;
     expect(state.heap[fs].type).toBe('filteriter');
-    expect(state.frames[0].locals.a).toBe(1);
+    expect(state.frames[0].locals.a).toBe(1n);
   });
 
   test('reduce folds a two-arg function over the sequence', () => {
     const state = runFresh(
       'def add(a, b):\n    return a + b\nimport functools as f\nr = f.reduce(add, [1, 2, 3, 4])',
     );
-    expect(state.frames[0].locals.r).toBe(10);
+    expect(state.frames[0].locals.r).toBe(10n);
   });
 
   test('map chain keeps the function and source visible', () => {
@@ -491,7 +516,8 @@ describe('numpy (Phase 1)', () => {
 
   test('.sum() folds the buffer into a scalar', () => {
     const state = runFresh('import numpy as np\na = np.array([1, 2, 3])\ns = a.sum()');
-    expect(state.frames[0].locals.s).toBe(6);
+    // a float64 buffer sums to a float64 scalar
+    expect(state.frames[0].locals.s).toBe(6.0);
   });
 
   test('numpy predicates: isNdarray, sharesBuffer, independentBuffer', () => {
@@ -693,7 +719,7 @@ describe('asyncio (concurrency exemplar)', () => {
     const ro = state.heap[state.frames[0].locals.r as string];
     expect(ro.type).toBe('list');
     // the coroutines returned 1 and 2
-    expect(ro.value).toEqual([1, 2]);
+    expect(ro.value).toEqual([1n, 2n]);
   });
 
   test('asyncio predicates: isTask, differentTasks, taskStatus', () => {
@@ -874,8 +900,8 @@ describe('control flow (if / for / while / range / break / continue)', () => {
       'for i in range(4):',
       '    total = total + i',
     ].join('\n'));
-    expect(state.frames[0].locals.total).toBe(6); // 0+1+2+3
-    expect(state.frames[0].locals.i).toBe(3); // last value stays bound
+    expect(state.frames[0].locals.total).toBe(6n); // 0+1+2+3
+    expect(state.frames[0].locals.i).toBe(3n); // last value stays bound
   });
 
   test('for over a list walks each element in order', () => {
@@ -885,7 +911,7 @@ describe('control flow (if / for / while / range / break / continue)', () => {
       'for x in xs:',
       '    n = n + x',
     ].join('\n'));
-    expect(state.frames[0].locals.n).toBe(60);
+    expect(state.frames[0].locals.n).toBe(60n);
   });
 
   test('for over a raw string literal yields one-letter strings', () => {
@@ -894,7 +920,7 @@ describe('control flow (if / for / while / range / break / continue)', () => {
       'for c in "ab":',
       '    n = n + 1',
     ].join('\n'));
-    expect(state.frames[0].locals.n).toBe(2);
+    expect(state.frames[0].locals.n).toBe(2n);
   });
 
   test('while loops until the condition is false', () => {
@@ -903,7 +929,7 @@ describe('control flow (if / for / while / range / break / continue)', () => {
       'while i < 3:',
       '    i = i + 1',
     ].join('\n'));
-    expect(state.frames[0].locals.i).toBe(3);
+    expect(state.frames[0].locals.i).toBe(3n);
   });
 
   test('break exits the innermost loop early', () => {
@@ -942,7 +968,7 @@ describe('control flow (if / for / while / range / break / continue)', () => {
       '    if i > 0:',
       '        n = n + i',
     ].join('\n'));
-    expect(state.frames[0].locals.n).toBe(3); // 1 + 2
+    expect(state.frames[0].locals.n).toBe(3n); // 1 + 2
   });
 });
 
@@ -951,7 +977,7 @@ describe('step recording (watch it run)', () => {
     expect(isTraceEnabled()).toBe(false);
     const state = runFresh('x = 1\nfor i in range(3):\n    x = x + 1');
     expect(state.trace).toBeUndefined();
-    expect(state.frames[0].locals.x).toBe(4);
+    expect(state.frames[0].locals.x).toBe(4n);
   });
 
   test('records the pre-run frame and one frame per loop iteration', () => {
@@ -965,9 +991,9 @@ describe('step recording (watch it run)', () => {
       const trace = state.trace ?? [];
       expect(trace.length).toBeGreaterThanOrEqual(5);
       // The accumulator visibly grows as the loop builds: a mid-loop 1 and a final 6.
-      const ns = trace.map((f) => f.frames[0].locals.n as number | undefined);
-      expect(ns).toContain(1);
-      expect(ns[ns.length - 1]).toBe(6);
+      const ns = trace.map((f) => f.frames[0].locals.n as bigint | undefined);
+      expect(ns).toContain(1n);
+      expect(ns[ns.length - 1]).toBe(6n);
       // Frames do not nest the (growing) trace array inside themselves.
       expect(trace[0].trace).toBeUndefined();
     } finally {

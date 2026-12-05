@@ -357,10 +357,20 @@ function nestedRefs(obj: HeapObject | undefined): string[] {
 }
 
 /**
- * Deep-clone a memory state (undo / level snapshots).
+ * Deep-clone a memory state (undo / level snapshots). BigInts (int values) do
+ * not survive a plain JSON round-trip, so they are tagged on the way out and
+ * rebuilt on the way in.
  */
 export function cloneState(state: MemoryState): MemoryState {
-  return JSON.parse(JSON.stringify(state));
+  const tagged = JSON.stringify(state, (_key, value) =>
+    typeof value === 'bigint' ? { __bigint: value.toString() } : value,
+  );
+  return JSON.parse(tagged, (_key, value) => {
+    if (value && typeof value === 'object' && typeof value.__bigint === 'string') {
+      return BigInt(value.__bigint);
+    }
+    return value;
+  }) as MemoryState;
 }
 
 /**

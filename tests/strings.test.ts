@@ -30,7 +30,7 @@ describe('strings are heap objects (thesis-aligned)', () => {
 
   test('len of a literal', () => {
     const s = runFresh("n = len('ab')");
-    expect(s.frames[0].locals.n).toBe(2);
+    expect(s.frames[0].locals.n).toBe(2n);
   });
 
   test('two literals are separate objects (is is False)', () => {
@@ -43,7 +43,7 @@ describe('strings are heap objects (thesis-aligned)', () => {
 
   test('dict with string keys still works', () => {
     const s = runFresh("d = {'a': 1}\nk = d['a']");
-    expect(s.frames[0].locals.k).toBe(1);
+    expect(s.frames[0].locals.k).toBe(1n);
     expect(s.heap[s.frames[0].locals.d as string].repr).toBe("{'a': 1}");
   });
 

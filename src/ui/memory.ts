@@ -118,7 +118,8 @@ function valueKind(targetId: RtValue, state: MemoryState): string {
   if (typeof targetId === 'string' && state.heap[targetId]) return state.heap[targetId].type;
   if (targetId === null) return 'None';
   if (typeof targetId === 'boolean') return 'bool';
-  if (typeof targetId === 'number') return Number.isInteger(targetId) ? 'int' : 'float';
+  if (typeof targetId === 'bigint') return 'int';
+  if (typeof targetId === 'number') return 'float';
   return 'value';
 }
 
@@ -357,6 +358,8 @@ function formatPrimitive(v: RtValue): string {
   if (typeof v === 'boolean') return v ? 'True' : 'False';
   if (typeof v === 'string' && v.startsWith('obj_')) return `→ ${v}`;
   if (typeof v === 'string') return `'${v}'`;
+  if (typeof v === 'bigint') return v.toString();
+  if (typeof v === 'number') return Number.isInteger(v) ? `${v}.0` : String(v);
   return String(v);
 }
 
