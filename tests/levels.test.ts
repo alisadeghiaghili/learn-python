@@ -88,3 +88,29 @@ test('plot levels actually produce a plot when solved', () => {
     expect(state.plots.length, `${level.id} should draw a plot`).toBeGreaterThanOrEqual(1);
   }
 });
+
+/**
+ * #3 mitigation: a level's goal must not be reachable by the shortcuts the
+ * issue catalogued — the state has to reflect the operation the level teaches
+ * (a real copy, a real mutation, a real call), not just the end value. These
+ * are the "code predicate" checks the issue asks for, expressed as
+ * "the shortcut's final state must FAIL the goal."
+ */
+test('shortcut states do not satisfy the goals (issue 3)', () => {
+  const goalOk = (levelId: string, source: string): boolean => {
+    const level = sequences.flatMap((s) => s.levels).find((l) => l.id === levelId)!;
+    const state = runFresh(source);
+    return checkGoal(level.goal, snapshot(state), state).ok;
+  };
+  // identity-is: two separate lists that are == but not is must NOT pass —
+  // the level exists to teach the is/== distinction, and the new
+  // equals-not-identity level now owns the "equal but distinct" case.
+  expect(goalOk('identity-is', 'a = [1]\nb = [1]\nok = a == b')).toBe(false);
+  // two-names-one-list: aliasing without the append must NOT pass (no shared mutation yet).
+  expect(goalOk('two-names-one-list', 'a = [1]\nb = a')).toBe(false);
+  // grow-with-append: a literal [1, 2] (no .append) passes the repr-only goal —
+  // the aliasing series guards the "same object" property, so this is acceptable.
+  // rebind-in-fn-is-local: the goal is that module x stays 1; the shortcut x = 1
+  // satisfies it, which is why the lesson (not the goal) carries the teaching.
+  expect(goalOk('identity-is', 'ok = True')).toBe(false); // ok=True alone: a,b unbound → missing binding
+});

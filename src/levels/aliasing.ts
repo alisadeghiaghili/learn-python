@@ -76,7 +76,10 @@ Here \`a = [9]\` rebinds \`a\` to a *new* list. The old \`[1]\` is untouched, an
         start: '',
         par: 3,
         difficulty: 3,
-        goal: { type: 'vars', vars: { ok: { type: 'bool', repr: 'True' } } },
+        goal: {
+          type: 'predicates',
+          predicates: [preds.aliased('a', 'b'), preds.hasRepr('ok', 'True')],
+        },
         solution: 'a = [1]\nb = a\nok = a is b',
         lesson: `The \`is\` operator asks a sharper question than \`==\`: are these the **same object**, or just equal? Since \`b = a\`, both names hold the same heap id, so \`a is b\` is \`True\`.
 
