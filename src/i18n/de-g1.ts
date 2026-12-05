@@ -258,7 +258,7 @@ Wenn du abschickst, nutze die Schritt-Regler unter dem Canvas, um die Ausführun
     },
     'define-function': {
       name: 'Eine Funktion definieren',
-      brief: 'Definiere `double(n)`, die `n * 2` zurückgibt. Rufe sie nicht auf — definiere sie nur, damit ein Funktionsobjekt auf dem Heap sitzt.',
+      brief: 'Definiere `double(n)`, die `n * 2` zurückgibt. Du musst sie hier noch nicht aufrufen — das Definieren reicht, um ein Funktionsobjekt auf den Heap zu legen.',
       lesson: `\`def\` erstellt ein **Funktionsobjekt** auf dem Heap und bindet seinen Namen im aktuellen Frame. Bis du es aufrufst, läuft der Körper nie.
 
 Der Name \`double\` ist einfach ein weiterer Name — einer, der zufällig auf ein aufrufbares Objekt zeigt. Definieren und Aufrufen sind zwei getrennte Schritte.`,
@@ -286,9 +286,11 @@ Im Visualizer erscheint das Ausgeben im Terminal und in \`state.stdout\` — nic
     'rebind-in-fn-is-local': {
       name: 'Neu binden innerhalb einer Funktion',
       brief: 'Hier wird es subtil: Nach `x = 1` sollte eine Funktion, die `x = 2` macht, das modulweite `x` NICHT ändern — es bleibt 1.',
-      lesson: `Innerhalb von \`bump\` bindet die Anweisung \`x = 2\` ein *lokales* \`x\` im eigenen Frame der Funktion neu. Es berührt das modulweite \`x\` nicht, das bleibt \`1\`.
+      lesson: `Die Regel ist kurz und gilt genau so: **wird ein Name irgendwo im Funktionskörper zugewiesen, ist er für den ganzen Körper lokal** — von der ersten bis zur letzten Zeile.
 
-Da Python eine Zuweisung an \`x\` sieht (und keine bloße Referenz), wird das innere \`x\` als frisches lokales behandelt. Das ist die häufigste Überraschung „meine Funktion hat meinen globalen nicht geändert" — und der Grund, warum \`global\`/\`nonlocal\` existieren.`,
+Also erzeugt \`x = 2\` in \`bump\` ein brandneues lokales \`x\` im eigenen Frame der Funktion. Es berührt das modulweite \`x\` nicht, das bleibt \`1\`. Wenn \`bump\` zurückkehrt, verschwindet dieses lokale \`x\` mit dem Frame.
+
+Das ist die häufigste „meine Funktion hat meinen globalen nicht geändert"-Überraschung. (Die Regel erklärt auch einen feineren Fehler: würde \`bump\` zuerst \`x\` *lesen* und später zuweisen, würde Python \`UnboundLocalError\` werfen, denn dieses \`x\` ist lokal, hat aber noch keinen Wert.) Um den modulweiten Namen absichtlich neu zu binden, deklarier zuerst \`global x\`.`,
       learning: ['Eine Zuweisung an einen Namen innerhalb einer Funktion erzeugt ein lokales', 'Ein lokales neu zu binden berührt den äußeren Bereich nicht'],
       fieldNotes: ['Nutze `global x` (oder `nonlocal`), um einen äußeren Namen absichtlich neu zu binden', 'Das Verändern eines gemeinsamen veränderlichen Objekts *entkommt* der Funktion — ein Neubinden nicht'],
     },

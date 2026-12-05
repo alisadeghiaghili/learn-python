@@ -33,6 +33,25 @@ Everything in this course works this way: you write a line, run it, and watch wh
         fieldNotes: ['`print` is the fastest way to check what your code is doing', 'Quotes make a string; without them Python thinks you mean a name'],
       },
       {
+        id: 'print-is-not-magic',
+        eli: 'eli5',
+        name: 'Print is not magic',
+        brief: 'Print the line `hello 3` using `print`. Printing writes to stdout — it does not bind any name.',
+        hint: "print('hello', 3)",
+        start: '',
+        par: 1,
+        difficulty: 1,
+        goal: { type: 'stdout', lines: ['hello 3'] },
+        solution: "print('hello', 3)",
+        lesson: `\`print\` looks like a special command, but it is just a **function**. You call it with \`print(...)\` and the values inside the parentheses are its arguments.
+
+What makes \`print\` different is what it does with them. It **writes them to stdout** — the text that appears in the terminal — and then returns \`None\`. It never binds a name, so nothing new shows up in your stack frame or on the canvas. The only trace of the call is the line it printed.
+
+That is the whole idea: a function call can *do* something (write to the screen, mutate a list) without *producing* a value you can store. You will use \`print\` to check your own work from here on.`,
+        learning: ['`print` writes to stdout and binds nothing', 'A function call can produce output without producing a value'],
+        fieldNotes: ['`print` is how you observe state while debugging', 'Redirecting stdout is how logging and capture work'],
+      },
+      {
         id: 'first-variable',
         eli: 'eli5',
         name: 'Save a value',
