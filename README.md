@@ -1,6 +1,6 @@
 # learn-python
 
-An interactive **Python memory-model** visualizer, sandbox, and 78-level challenge
+An interactive **Python memory-model** visualizer, sandbox, and 88-level challenge
 course — where you watch what happens in RAM, not just read about it.
 
 **Live:** https://alisadeghiaghili.github.io/learn-python/
@@ -19,7 +19,7 @@ of those questions *visible*.
 
 ## The course
 
-**78 levels across 16 series, in three languages (English, German, Farsi),**
+**88 levels across 16 series, in three languages (English, German, Farsi),**
 starting from zero and ramping to a capstone. Each level carries an **ELI band**
 (`ELI5` → `ELI-PHD`) so you know how deep it goes, and the data/concurrency series
 have a **deep lesson** — the full ELI5→ELI-PHD ramp with inline diagrams.
@@ -77,7 +77,7 @@ npm run dev      # → http://127.0.0.1:5173
 ## Test
 
 ```bash
-npm test         # vitest run — 138 tests
+npm test         # vitest run — 186 tests
 npm run build    # type-check (tsc --noEmit) + production build to dist/
 ```
 
@@ -88,7 +88,7 @@ Free-play mode: type Python-subset statements. Meta-commands:
 | Command | Effect |
 |---------|--------|
 | `help` | the subset + meta overview |
-| `levels` | list the 78 levels / 16 series |
+| `levels` | list the 88 levels / 16 series |
 | `level <id>` | load a level (e.g. `level first-name`) |
 | `lesson` | open the current level's lesson |
 | `goal` / `guide` | focus the right-hand guide panel |
@@ -151,7 +151,7 @@ multiprocessing, matplotlib, plotly) extends the same canvas — see
 src/engine/    the simulated runtime — tokenizer, parser, evaluator, memory model,
                record-replay stepper — plus goal checks (checks.ts), the
                "TreeCompare" analogue
-src/levels/    the 16-series / 78-level catalog: one file per series, each with
+src/levels/    the 16-series / 88-level catalog: one file per series, each with
                goals, par, solutions, and deep lessons
 src/ui/        app shell, memory canvas, RAM board, plot board, schematic (SVG)
                engine, REPL, dialogs, script editor
@@ -177,6 +177,25 @@ the browser.
   the engine and canvas.
 - [docs/adr/](docs/adr/) — architecture decision records (the simulated subset,
   library modules, control flow + record-replay).
+
+## Acknowledgements
+
+This project owes a great deal to the people who found its bugs and pushed it to be
+better.
+
+- **@akramemrahnejad1992** — for the systematic audit that shaped the engine. The
+  issue tracker's P0/P1/P2/P3 set (the number model, `UnboundLocalError`, in-place
+  `+=`, stale container reprs, unhashable dict keys, ordered sets, the goal
+  shortcuts, the missing memory-model levels, and the content corrections) came from
+  that review. It is the reason the simulator now matches CPython on 24 differential
+  cases and the course actually teaches what it claims to.
+- **@MelikaBahmanabadi** — for the real-learner bug reports (the level that would
+  not advance, the indented code that would not run in the console, the script cell
+  that carried one level's code into the next). These were the first signs the
+  engine had gaps, and they led straight to the fixes.
+
+Thank you both. The issues are all closed, the lessons are sharper for them, and the
+course is more accurate because you pushed on it.
 
 ## License
 
