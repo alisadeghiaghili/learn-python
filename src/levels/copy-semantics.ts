@@ -73,7 +73,7 @@ Contrast with the last level: there the inner list was shared (shallow); here it
 
 This is the single most common copy bug in Python. The canvas makes it unavoidable to see: one inner box, two edges, one mutation, two observers. A *deep* copy would have broken the shared edge and prevented this.`,
         learning: ['Mutating a shared nested object is visible through every alias', 'Shallow copy + nested mutation is the classic foot-gun'],
-        fieldNotes: ['Reach for a deep copy (or defensive copies) before mutating data you share', 'Detect the share with `id(a[1]) == id(b[1])`'],
+        fieldNotes: ['Reach for a deep copy (or defensive copies) before mutating data you share', 'Detect the share with `a[1] is b[1]`'],
       },
     ],
   },

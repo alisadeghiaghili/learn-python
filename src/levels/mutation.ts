@@ -25,7 +25,7 @@ export const series: Sequence[] = [
 
 This is different from \`a = a + [2]\`, which would build a *new* list and rebind \`a\`. Append edits; concatenation rebinds.`,
         learning: ['`.append()` mutates in place and returns None', 'In-place methods keep the object’s identity'],
-        fieldNotes: ['Prefer `append` in a loop over `a = a + [x]` (O(1) vs O(n))', '`.extend()` appends many items at once'],
+        fieldNotes: ['Prefer `append` in a loop over `a = a + [x]` (amortized O(1) vs O(n))', '`.extend()` appends many items at once'],
       },
       {
         id: 'pop-returns',
@@ -62,7 +62,7 @@ This is different from \`a = a + [2]\`, which would build a *new* list and rebin
 
 This makes \`get\` the idiomatic way to read optional entries without wrapping every access in \`try\`/\`except\`.`,
         learning: ['`.get(key, default)` returns a default instead of raising', 'Reading an optional key is a common real-world pattern'],
-        fieldNotes: ['`dict.setdefault` inserts the default on a miss — a useful side effect', 'Avoid `try/except KeyError` when `get` expresses the intent'],
+        fieldNotes: ['`dict.setdefault` inserts the default on a miss — a useful side effect', 'Prefer `get` when a default *is* the result you want; `try/except KeyError` is still idiomatic Python when you just need the value'],
       },
       {
         id: 'dict-update-merge',

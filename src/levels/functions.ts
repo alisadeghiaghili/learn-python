@@ -40,7 +40,7 @@ The name \`double\` is just another name — one that happens to point at a call
         solution: 'def double(n):\n    return n * 2\nr = double(21)',
         lesson: `Calling \`double(21)\` pushes a **new frame** onto the stack with its own local \`n = 21\`, runs the body, and returns \`42\` back to the module frame where \`r\` captures it.
 
-When the call returns, the temporary frame is popped — only its return value survives, now bound to \`r\`. That push/pop of frames is how Python keeps local variables isolated.
+When the call returns, the temporary frame is popped and its local names vanish — the **return value** is what travels back to \`r\`. (A call can also change things on the outside by *mutating* an object you passed in; that is a different path than the return value, and you will meet it again in the mutation series.) That push/pop of frames is how Python keeps local variables isolated.
 
 Use the step controls under the canvas after you run it: scrub through the run and you will see the \`double\` frame appear with its local \`n\`, do its work, and disappear.`,
         learning: ['A call creates a temporary frame that is popped on return', 'Local variables exist only while the call is running'],

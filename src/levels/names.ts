@@ -82,7 +82,7 @@ Watch the canvas: the frame shows \`xs\` with a small arrow to a teal box on the
 
 The visualizer keeps this distinction visible: \`x\` sits alone in the frame, while \`xs\` carries an amber edge to a box. When you copy a value you copy the number; when you copy a reference you copy the arrow.`,
         learning: ['Values are stored in the frame; references point at the heap', 'Copying a value vs copying a reference are different operations'],
-        fieldNotes: ['NumPy/`dataclasses` lean on this value-vs-reference split', 'Strings in CPython are immutable value-like objects'],
+        fieldNotes: ['Copy a value and you get a number; copy a reference and you get an arrow to the same box', 'Strings in CPython are immutable value-like objects'],
       },
       {
         id: 'shared-value',

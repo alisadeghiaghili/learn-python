@@ -137,6 +137,12 @@ The data shape decides, not your taste. Two traps that trip up real work:
 
 ## Master
 
+**These are platform helpers, not Python builtins.** \`scatter\`, \`line\`,
+\`bar\`, \`hist\`, \`pie\`, \`area\`, \`boxplot\`, \`heatmap\`, \`countplot\`, and
+\`reg\` exist only in this browser sandbox so you can watch a chart appear from
+the lists you hold on the canvas. Real Python has no such builtins — they are
+this course's stand-ins for the libraries below.
+
 Production names, so you can read the real code. Every chart here has a
 matplotlib / seaborn twin:
 
@@ -327,25 +333,25 @@ This is the relationship question pushed one step past \`scatter\`: you don\'t j
         id: 'capstone-shared-mutation',
         eli: 'eliphd',
         name: 'Capstone: alias + mutate + plot',
-        brief: 'The finale. `data` and `mirror` share one list; a function grows it in place; then `scatter` the result. All three ideas at once.',
-        hint: 'mirror = data, a function appends, then scatter.',
+        brief: 'The finale. `data` and `mirror` share one list; a function grows it in place; then `line` the result (index vs value). All three ideas at once.',
+        hint: 'mirror = data, a function appends, then line(range, data).',
         start: '',
-        par: 6,
+        par: 7,
         difficulty: 5,
         goal: {
           type: 'predicates',
           predicates: [
             preds.aliased('data', 'mirror'),
             preds.hasRepr('data', '[1, 2, 3, 4]'),
-            preds.hasPlot('scatter'),
+            preds.hasPlot('line'),
           ],
         },
-        solution: 'data = [1, 2, 3]\nmirror = data\ndef bump(d):\n    d.append(4)\nbump(mirror)\nscatter(data, data)',
-        lesson: `This level strings together everything you have learned. \`data\` and \`mirror\` **alias** one list. \`bump\` **mutates** it in place through \`mirror\`, so \`data\` sees the growth too — then we **plot** the result.
+        solution: 'data = [1, 2, 3]\nmirror = data\ndef bump(d):\n    d.append(4)\nbump(mirror)\nxs = list(range(len(data)))\nline(xs, data)',
+        lesson: `This level strings together everything you have learned. \`data\` and \`mirror\` **alias** one list. \`bump\` **mutates** it in place through \`mirror\`, so \`data\` sees the growth too — then we **plot** the result as \`line(xs, data)\`, pairing each position \`xs\` with the growing value \`data\`.
 
-Three core ideas in six statements: aliasing (S2), in-place mutation that escapes a function (S4/S5), and turning data into a chart (S6). If you can see all three on the canvas at once, you understand the model.`,
+Three core ideas in seven statements: aliasing (S2), in-place mutation that escapes a function (S4/S5), and turning data into a chart (S6). Plotting the list against its own positions (rather than against itself) is the honest way to show a series over an index. If you can see all three on the canvas at once, you understand the model.`,
         learning: ['Aliasing + in-place mutation + plotting compose', 'A function can mutate a shared object even when called through an alias'],
-        fieldNotes: ['This exact pattern underlies reactive/observable data', 'Mutate-and-publish is how charts stay in sync with state'],
+        fieldNotes: ['Shared + mutated in place is how a live view stays in sync with its source', 'If you want two names to change independently, copy first'],
       },
     ],
   },

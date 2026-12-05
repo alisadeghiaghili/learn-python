@@ -25,7 +25,7 @@ export const series: Sequence[] = [
 
 When you call \`a.append(2)\`, you mutate the shared object, so \`b\` sees \`[1, 2]\` too. Aliasing is the single most common source of surprising mutations.`,
         learning: ['`b = a` shares the object; it does not copy it', 'Mutating through one alias is visible through all of them'],
-        fieldNotes: ['This is why default `list` arguments are a foot-gun', 'Detect aliasing in production with `id(a) == id(b)`'],
+        fieldNotes: ['This is why default `list` arguments are a foot-gun', 'Detect aliasing with `a is b` (the course already teaches `is`)'],
       },
       {
         id: 'copy-dont-alias',

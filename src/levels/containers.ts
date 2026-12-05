@@ -28,7 +28,7 @@ export const series: Sequence[] = [
 
 Subscript assignment mutates the container it names, which is exactly what you expect for in-place updates.`,
         learning: ['Index assignment mutates the container in place', 'The object identity is preserved across in-place edits'],
-        fieldNotes: ['In-place ops are what make `for` loops over lists efficient', 'Be careful mutating a list you are iterating over'],
+        fieldNotes: ['In-place edits change the object, not the name — `xs[0] = 9` leaves `xs` pointing at the same list', 'Be careful mutating a list you are iterating over'],
       },
       {
         id: 'dict-entry',
@@ -44,7 +44,7 @@ Subscript assignment mutates the container it names, which is exactly what you e
           predicates: [preds.hasType('d', 'dict'), preds.hasRepr('d', "{'lang': 'Python', 'level': 1}")],
         },
         solution: 'd = {"lang": "Python"}\nd["level"] = 1',
-        lesson: `A dictionary is one heap object holding **key → value pairs**. \`d["level"] = 1\` inserts a new pair into the existing box rather than rebindinng \`d\`.
+        lesson: `A dictionary is one heap object holding **key → value pairs**. \`d["level"] = 1\` inserts a new pair into the existing box rather than rebinding \`d\`.
 
 Keys are part of the object; setting a brand-new key grows the object in place. The name \`d\` still points at the very same box it did before.`,
         learning: ['A dict is a single heap object of key/value pairs', 'Setting a new key mutates the dict in place'],
@@ -54,7 +54,7 @@ Keys are part of the object; setting a brand-new key grows the object in place. 
         id: 'tuple-identity',
         eli: 'eli10',
         name: 'Tuple identity',
-        brief: 'Create tuple `t = (1, 2)` and bind `u = t`. They must be the same object — tuples are immutable and identity-stable.',
+        brief: 'Create tuple `t = (1, 2)` and bind `u = t`. They are the same object because `u = t` copies the reference.',
         hint: 't = (1, 2) then u = t',
         start: '',
         par: 2,
@@ -64,9 +64,9 @@ Keys are part of the object; setting a brand-new key grows the object in place. 
           predicates: [preds.aliased('t', 'u'), preds.hasType('t', 'tuple')],
         },
         solution: 't = (1, 2)\nu = t',
-        lesson: `Tuples are immutable, so aliasing one is always safe: there is no in-place edit to accidentally share. \`u = t\` binds \`u\` to the same tuple object.
+        lesson: `\`u = t\` binds \`u\` to the **same tuple object** \`t\` points at — it copies the reference, exactly as with lists. Two tuples with equal contents (\`t = (1, 2)\`, \`u = (1, 2)\`) would still be two separate objects.
 
-Because tuples cannot change, you can freely pass them around and even use them as dictionary keys — something mutable lists cannot do.`,
+Tuples are immutable, so that shared object can never change: there is no in-place edit to accidentally fall out of. Because tuples cannot change, you can pass them around freely and use them as dictionary keys — something mutable lists cannot do. (A tuple can be a dict key only if *every* element in it is hashable.)`,
         learning: ['Tuples are immutable, so aliasing is safe', 'Immutable objects are usable as dict keys'],
         fieldNotes: ['Use tuples for fixed records (e.g. a pair of coordinates)', 'Named tuples add readable field names to plain tuples'],
       },
