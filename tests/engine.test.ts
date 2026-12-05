@@ -1000,4 +1000,27 @@ describe('step recording (watch it run)', () => {
       setTraceEnabled(false);
     }
   });
+
+  test('records a step inside a function body so the call frame is visible', () => {
+    setTraceEnabled(true);
+    try {
+      const state = runFresh([
+        'def double(n):',
+        '    x = n * 2',
+        '    return x',
+        'r = double(21)',
+      ].join('\n'));
+      const trace = state.trace ?? [];
+      // At least one recorded frame must show the live `double` call frame
+      // with its local `n` (and `x` once assigned) on the canvas.
+      const sawCallFrame = trace.some(
+        (f) => f.frames.some((fr) => fr.name === 'double' && 'n' in fr.locals),
+      );
+      expect(sawCallFrame).toBe(true);
+      // the module frame still records r after the call returns
+      expect(state.frames[0].locals.r).toBe(42n);
+    } finally {
+      setTraceEnabled(false);
+    }
+  });
 });

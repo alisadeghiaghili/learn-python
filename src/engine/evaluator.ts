@@ -180,7 +180,14 @@ function recordStep(state: MemoryState): void {
 
 /** Run a block of statements, so loop/if bodies recurse through execStatement. */
 function execBody(body: AstNode[], state: MemoryState): void {
-  for (const stmt of body) execStatement(stmt, state);
+  for (const stmt of body) {
+    execStatement(stmt, state);
+    // Record a step inside function/coroutine bodies too, so a call frame is
+    // visible on the canvas while it runs — the "watch the call frame appear
+    // and disappear" picture (issue #16). Module-level statements are recorded
+    // by `run` instead, so only the innermost (function) body records here.
+    if (state.frames.length > 1) recordStep(state);
+  }
 }
 
 /**
@@ -869,6 +876,10 @@ function callUserFunction(fnId: RtValue, args: RtValue[], state: MemoryState, li
   try {
     for (const stmt of body) {
       execStatement(stmt, state);
+      // A step inside the call body keeps the live function frame on the canvas
+      // (issue #16): the learner sees `double` with its local `n`/`x`, then the
+      // frame disappears when the call returns.
+      recordStep(state);
     }
   } catch (err) {
     if (err instanceof PyReturn) {
