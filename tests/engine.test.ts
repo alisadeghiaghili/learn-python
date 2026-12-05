@@ -169,6 +169,10 @@ describe('engine', () => {
     expect(state.plots[0].points).toEqual([[1, 1], [2, 4]]);
   });
 
+  test('scatter() raises on mismatched x / y lengths (no silent truncation)', () => {
+    expect(() => runFresh('x = [1, 2, 3]\ny = [1, 4]\nscatter(x, y)')).toThrow(/same length/);
+  });
+
   test('line() pushes a line plot with a title', () => {
     const state = runFresh('x = [1, 2]\ny = [2, 4]\nline(x, y, "trend")');
     expect(state.plots.length).toBe(1);

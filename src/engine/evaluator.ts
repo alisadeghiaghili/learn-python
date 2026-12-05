@@ -789,18 +789,18 @@ function evalCall(node: Extract<AstNode, { kind: 'Call' }>, state: MemoryState):
       // Title is a display label, so use the unquoted (print-style) value,
       // not the repr form with surrounding quotes.
       const title = args.length >= 3 ? printArg(args[2], state) : name;
-      const points = zipPoints(args[0], args[1], state);
+      const points = zipPoints(args[0], args[1], state, node.line);
       state.plots.push({ kind: name, title, points });
       return null;
     }
     if (name === 'area') {
       const title = args.length >= 3 ? printArg(args[2], state) : name;
-      state.plots.push({ kind: 'area', title, points: zipPoints(args[0], args[1], state) });
+      state.plots.push({ kind: 'area', title, points: zipPoints(args[0], args[1], state, node.line) });
       return null;
     }
     if (name === 'reg') {
       const title = args.length >= 3 ? printArg(args[2], state) : name;
-      const points = zipPoints(args[0], args[1], state);
+      const points = zipPoints(args[0], args[1], state, node.line);
       const { slope, intercept } = leastSquares(points);
       state.plots.push({ kind: 'reg', title, points, slope, intercept });
       return null;
@@ -2708,12 +2708,16 @@ function lengthOf(v: RtValue, state: MemoryState): bigint {
  * Build numeric (x, y) point pairs from two containers for scatter()/line().
  * Each arg must be a heap list/tuple/set of numbers (or a raw number list).
  */
-function zipPoints(xs: RtValue, ys: RtValue, state: MemoryState): Array<[number, number]> {
+function zipPoints(xs: RtValue, ys: RtValue, state: MemoryState, line: number): Array<[number, number]> {
   const xArr = readNumberSeries(xs, state);
   const yArr = readNumberSeries(ys, state);
-  const n = Math.min(xArr.length, yArr.length);
+  // Aligned series must be the same length: silently truncating a mismatch
+  // hides a real bug (issue #30).
+  if (xArr.length !== yArr.length) {
+    throw new Error(`ValueError: x and y must be the same length (got ${xArr.length} and ${yArr.length}) (line ${line})`);
+  }
   const pts: Array<[number, number]> = [];
-  for (let i = 0; i < n; i++) pts.push([xArr[i]!, yArr[i]!]);
+  for (let i = 0; i < xArr.length; i++) pts.push([xArr[i]!, yArr[i]!]);
   return pts;
 }
 
