@@ -294,5 +294,17 @@ Das ist die häufigste „meine Funktion hat meinen globalen nicht geändert"-Ü
       learning: ['Eine Zuweisung an einen Namen innerhalb einer Funktion erzeugt ein lokales', 'Ein lokales neu zu binden berührt den äußeren Bereich nicht'],
       fieldNotes: ['Nutze `global x` (oder `nonlocal`), um einen äußeren Namen absichtlich neu zu binden', 'Das Verändern eines gemeinsamen veränderlichen Objekts *entkommt* der Funktion — ein Neubinden nicht'],
     },
+    'mutate-argument': {
+      name: 'Argument verändern',
+      brief: 'Ein Parameter ist ein *lokaler Name* für das übergebene Objekt. Ändere in `f` die Liste **an Ort und Stelle**, damit das `xs` des Aufrufenden zu `[1, 2]` wächst (nicht neu binden).',
+      lesson: `Wenn du \`f(xs)\` aufrufst, ist der Parameter \`xs\` innerhalb von \`f\` ein **lokaler Name im neuen Frame**, der auf dasselbe List-Objekt zeigt wie das \`xs\` des Aufrufenden. Zwei sehr unterschiedliche Dinge kann der Körper tun:
+
+- Das Objekt **verändern** — \`xs.append(2)\` editiert die geteilte Liste an Ort und Stelle, also wächst auch das \`xs\` des Aufrufenden. Genau das ist das Ziel hier.
+- Den lokalen Namen **neu binden** — \`xs = [99]\` weist nur den *lokalen* \`xs\` eine neue Liste zu. Das \`xs\` des Aufrufenden bleibt unberührt.
+
+Fülle den Körper mit der In-Place-Variante und rufe dann \`f(xs)\` auf. Die Teilung — Veränderung entkommt, Neubinden nicht — ist der Kern.`,
+      learning: ['Ein Parameter ist ein lokaler Name für das übergebene Objekt', 'Das Objekt zu verändern entkommt dem Aufruf; den Namen neu zu binden, nicht'],
+      fieldNotes: ['Deshalb ist `def f(xs=[]):` eine Falle (veränderliche Standardwerte)', 'Übergeibe eine Kopie, wenn der Aufrufende seine Daten nicht verändert haben will'],
+    },
   },
 };

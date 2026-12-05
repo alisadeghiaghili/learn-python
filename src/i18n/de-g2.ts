@@ -264,5 +264,20 @@ Hier bindet \`a = [9]\` \`a\` an eine *neue* Liste neu. Das alte \`[1]\` bleibt 
 
 Nutze \`==\`, um *Werte* zu vergleichen, und \`is\`, um *Identität* zu vergleichen. Bei Container-Objekten weichen die zwei wirklich voneinander ab: Zwei Lists können \`==\` sein, ohne \`is\` zu sein.`,
     },
+    'equals-not-identity': {
+      name: 'Gleich ist nicht dasselbe',
+      brief: 'Mache zwei *getrennte* Lists, die gleich sind: `a = [1, 2]` und `b = [1, 2]`. Sie müssen `==` sein, aber nicht `is`.',
+      learning: [
+        '`==` vergleicht Werte, `is` vergleicht Identität',
+        'Zwei gleiche Lists können verschiedene Objekte sein',
+      ],
+      fieldNotes: [
+        'Bei Lists lieber `==`, wenn es um den Inhalt geht',
+        'Nutze `is` für Identität und für den `is None`-Idiom',
+      ],
+      lesson: `Zwei List-Literale mit denselben Einträgen bauen **zwei verschiedene Objekte**. \`a == b\` fragt «halten sie dieselben Werte?» — ja, also \`True\`. \`a is b\` fragt «sind sie *dasselbe Objekt*?» — nein, also \`False\`.
+
+Das ist das Paar, das Leute durcheinanderbringt: Gleichheit geht um *Inhalt*, Identität um *welche Box*. Zwei Lists können \`==\` sein, ohne \`is\` zu sein. Wenn du \`b = a\` schreibst, kopierst du den Pfeil (eine Box); wenn du \`b = [1, 2]\` schreibst, baust du eine zweite Box.`,
+    },
   },
 };

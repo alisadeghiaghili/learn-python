@@ -65,6 +65,29 @@ This is the most common “my function didn’t change my global” surprise. (T
         learning: ['An assignment to a name inside a function creates a local', 'Rebinding a local does not affect the outer scope'],
         fieldNotes: ['Use `global x` (or `nonlocal`) to deliberately rebind an outer name', 'Mutating a shared mutable object *does* escape the function — rebinding does not'],
       },
+      {
+        id: 'mutate-argument',
+        eli: 'eli20',
+        name: 'Mutate the argument',
+        brief: 'A parameter is a *local name* for the object you passed in. In `f`, **mutate** the list in place so the caller\'s `xs` grows to `[1, 2]` (do not rebind `xs` to a new list).',
+        hint: 'Append through the parameter: xs.append(2).',
+        start: 'xs = [1]\ndef f(xs):\n    pass',
+        par: 4,
+        difficulty: 4,
+        goal: {
+          type: 'predicates',
+          predicates: [preds.hasRepr('xs', '[1, 2]'), preds.hasFunction('f')],
+        },
+        solution: 'xs = [1]\ndef f(xs):\n    xs.append(2)\nf(xs)',
+        lesson: `When you call \`f(xs)\`, the parameter \`xs\` inside \`f\` is a **local name in the new frame** that points at the *same* list object the caller's \`xs\` points at. There are two very different things the body can do:
+
+- **Mutate** the object — \`xs.append(2)\` edits the shared list in place, so the caller's \`xs\` grows too. That is the goal here.
+- **Rebind** the local name — \`xs = [99]\` only moves the *local* \`xs\` to a brand-new list. The caller's \`xs\` is untouched, and the canvas shows two boxes again.
+
+Fill the body with the mutate-in-place version, then call \`f(xs)\`. The split — mutation escapes, rebinding does not — is the whole point.`,
+        learning: ['A parameter is a local name for the object you passed in', 'Mutating the object escapes the call; rebinding the name does not'],
+        fieldNotes: ['This is why `def f(xs=[]):` is a foot-gun (mutable defaults)', 'Pass a copy if the callee must not mutate your data'],
+      },
     ],
   },
 ];

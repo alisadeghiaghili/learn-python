@@ -84,6 +84,26 @@ Use \`==\` to compare *values* and \`is\` to compare *identity*. For container o
         learning: ['`is` compares object identity, `==` compares value', 'Two aliased names are `is` the same object'],
         fieldNotes: ['`is None` is idiomatic because `None` is a singleton', 'Never use `is` for numeric equality — that is `==`'],
       },
+      {
+        id: 'equals-not-identity',
+        eli: 'eli15',
+        name: 'Equal is not the same',
+        brief: 'Make two *separate* lists that are equal: `a = [1, 2]` and `b = [1, 2]`. They must be `==` but not `is`.',
+        hint: 'Two list literals with the same items are two objects.',
+        start: '',
+        par: 3,
+        difficulty: 3,
+        goal: {
+          type: 'predicates',
+          predicates: [preds.hasRepr('a', '[1, 2]'), preds.hasRepr('b', '[1, 2]'), preds.notAliased('a', 'b')],
+        },
+        solution: 'a = [1, 2]\nb = [1, 2]',
+        lesson: `Two list literals with the same items build **two different objects**. \`a == b\` asks "do they hold the same values?" — yes, so it is \`True\`. \`a is b\` asks "are they the *same object*?" — no, so it is \`False\`.
+
+This is the pair that trips people up: equality is about *contents*, identity is about *which box*. Two lists can be \`==\` without being \`is\`. When you write \`b = a\` you copy the arrow (one box); when you write \`b = [1, 2]\` you build a second box.`,
+        learning: ['`==` compares values, `is` compares identity', 'Two equal lists can be different objects'],
+        fieldNotes: ['For lists, prefer `==` when you care about contents', 'Use `is` for identity and for the `is None` idiom'],
+      },
     ],
   },
 ];
