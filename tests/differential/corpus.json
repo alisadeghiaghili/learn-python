@@ -166,5 +166,19 @@
     "source": "x = 1\ndef f():\n    global x\n    x = 2\nf()\nprint(x)",
     "expected": { "kind": "ok", "text": "2" },
     "expect": "parity"
+  },
+  {
+    "id": "print-sep-end",
+    "note": "print's sep and end keyword arguments",
+    "source": "print(1, 2, 3, sep='-')\nprint('a', end='')\nprint('b')",
+    "expected": { "kind": "ok", "text": "1-2-3\nab" },
+    "expect": "parity"
+  },
+  {
+    "id": "dict-pipe-merge",
+    "note": "the | operator merges two dicts into a new dict",
+    "source": "d = {'a': 1}\ne = d | {'b': 2}\nprint(e)",
+    "expected": { "kind": "ok", "text": "{'a': 1, 'b': 2}" },
+    "expect": "parity"
   }
 ]

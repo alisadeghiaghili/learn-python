@@ -135,6 +135,22 @@ class Parser {
       this.eatNewline();
       return { kind: 'Global', names, line: tok.line };
     }
+    if (tok.type === 'KEYWORD' && tok.value === 'nonlocal') {
+      this.next();
+      const names: string[] = [];
+      if (this.peek() && this.peek().type !== 'NEWLINE') {
+        names.push(this.expect('NAME').value);
+        while (this.eatOp(',')) names.push(this.expect('NAME').value);
+      }
+      this.eatNewline();
+      return { kind: 'Nonlocal', names, line: tok.line };
+    }
+    if (tok.type === 'KEYWORD' && tok.value === 'del') {
+      this.next();
+      const target = this.parseExpr();
+      this.eatNewline();
+      return { kind: 'Del', target, line: tok.line };
+    }
     // A keyword that only makes sense in other positions (class, lambda, from)
     // is a clear "not supported here" rather than a baffling token error.
     if (tok.type === 'KEYWORD' && (tok.value === 'class' || tok.value === 'lambda' || tok.value === 'from')) {
@@ -195,33 +211,56 @@ class Parser {
   private parseFunctionDef(): AstNode {
     const tok = this.expect('KEYWORD', 'def');
     const name = this.expect('NAME').value;
-    this.expect('OP', '(');
-    const params: string[] = [];
-    if (!(this.peek() && this.peek().type === 'OP' && this.peek().value === ')')) {
-      params.push(this.expect('NAME').value);
-      while (this.eatOp(',')) params.push(this.expect('NAME').value);
-    }
+    const { params, defaults } = this.parseParams();
     this.expect('OP', ')');
     this.eatOp(':');
     const body = this.parseSuite();
-    return { kind: 'FunctionDef', name, params, body, line: tok.line };
+    return { kind: 'FunctionDef', name, params, defaults, body, line: tok.line };
   }
 
-  /** `async def name(params):` — a coroutine function definition. */
   private parseCoroutineDef(): AstNode {
     const tok = this.expect('KEYWORD', 'async');
     this.expect('KEYWORD', 'def');
     const name = this.expect('NAME').value;
-    this.expect('OP', '(');
-    const params: string[] = [];
-    if (!(this.peek() && this.peek().type === 'OP' && this.peek().value === ')')) {
-      params.push(this.expect('NAME').value);
-      while (this.eatOp(',')) params.push(this.expect('NAME').value);
-    }
+    const { params, defaults } = this.parseParams();
     this.expect('OP', ')');
     this.eatOp(':');
     const body = this.parseSuite();
-    return { kind: 'CoroutineDef', name, params, body, line: tok.line };
+    return { kind: 'CoroutineDef', name, params, defaults, body, line: tok.line };
+  }
+
+  /** Parse one call argument: a positional expr, or a `name=value` keyword arg. */
+  private parseArgOrKw(args: AstNode[], kwargs: Array<{ name: string; value: AstNode }>): void {
+    if (this.peek()?.type === 'NAME') {
+      const maybeName = this.peek()!;
+      const nextTok = this.tokens[this.pos + 1];
+      if (nextTok && nextTok.type === 'OP' && nextTok.value === '=' && nextTok.line === maybeName.line) {
+        // A keyword argument: `name = value`.
+        this.next(); // consume NAME
+        this.next(); // consume '='
+        const value = this.parseExpr();
+        kwargs.push({ name: maybeName.value, value });
+        return;
+      }
+    }
+    args.push(this.parseExpr());
+  }
+
+  /** Parse `(` [param[=expr](, param[=expr])*] `)`, returning names + defaults. */
+  private parseParams(): { params: string[]; defaults: Array<AstNode | undefined> } {
+    this.expect('OP', '(');
+    const params: string[] = [];
+    const defaults: Array<AstNode | undefined> = [];
+    if (this.peek()?.type !== 'OP' || this.peek()?.value !== ')') {
+      params.push(this.expect('NAME').value);
+      defaults.push(this.eatOp('=') ? this.parseExpr() : undefined);
+      while (this.eatOp(',')) {
+        if (this.peek()?.type === 'OP' && this.peek()?.value === ')') break;
+        params.push(this.expect('NAME').value);
+        defaults.push(this.eatOp('=') ? this.parseExpr() : undefined);
+      }
+    }
+    return { params, defaults };
   }
 
   /** `if <test>:` body [`elif <test>:` body ...] [`else:` body] */
@@ -304,7 +343,7 @@ class Parser {
       this.eatNewline();
       return { kind: 'Assign', target: expr, value, line };
     }
-    const augOps = ['+=', '-=', '*=', '/=', '%=', '//=', '**='];
+    const augOps = ['+=', '-=', '*=', '/=', '%=', '//=', '**=', '|='];
     if (tok && tok.type === 'OP' && augOps.includes(tok.value)) {
       this.next();
       const value = this.parseExpr();
@@ -349,7 +388,7 @@ class Parser {
   }
 
   private parseComparison(): AstNode {
-    let left = this.parseAdditive();
+    let left = this.parseBitwiseOr();
     for (;;) {
       const tok = this.peek();
       if (!tok) break;
@@ -374,6 +413,18 @@ class Parser {
       }
       const right = this.parseAdditive();
       left = { kind: 'Compare', op, left, right, line };
+    }
+    return left;
+  }
+
+  /** `|` is the dict-merge operator (a = b | c builds a new merged dict). It
+   *  binds looser than additive and tighter than comparison, matching CPython. */
+  private parseBitwiseOr(): AstNode {
+    let left = this.parseAdditive();
+    while (this.peek()?.type === 'OP' && this.peek().value === '|') {
+      const tok = this.next();
+      const right = this.parseAdditive();
+      left = { kind: 'BinOp', op: '|', left, right, line: tok.line };
     }
     return left;
   }
@@ -463,15 +514,16 @@ class Parser {
       if (tok.type === 'OP' && tok.value === '(') {
         this.next();
         const args: AstNode[] = [];
+        const kwargs: Array<{ name: string; value: AstNode }> = [];
         if (!(this.peek()?.type === 'OP' && this.peek().value === ')')) {
-          args.push(this.parseExpr());
+          this.parseArgOrKw(args, kwargs);
           while (this.eatOp(',')) {
             if (this.peek()?.type === 'OP' && this.peek().value === ')') break;
-            args.push(this.parseExpr());
+            this.parseArgOrKw(args, kwargs);
           }
         }
         this.expect('OP', ')');
-        node = { kind: 'Call', func: node, args, line: tok.line };
+        node = { kind: 'Call', func: node, args, kwargs, line: tok.line };
         continue;
       }
       break;

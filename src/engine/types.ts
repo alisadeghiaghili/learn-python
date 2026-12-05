@@ -18,6 +18,12 @@ export type RtValue = number | bigint | string | boolean | null;
 export interface FunctionCode {
   name: string;
   params: string[];
+  /**
+   * A default value for `params[i]` (evaluated once, at def time, and shared by
+   * every call that omits it — the classic mutable-default foot-gun). Absent for
+   * a required parameter.
+   */
+  defaults?: Array<{ param: string; value: RtValue } | undefined>;
   body: AstNode[];
   /** True for an `async def`; calling it returns a coroutine instead of running. */
   async?: boolean;
@@ -56,6 +62,8 @@ export interface Frame {
   locals: Record<string, RtValue>;
   /** Names declared `global` in this frame — assignments write to the module frame. */
   globalNames?: string[];
+  /** Names declared `nonlocal` in this frame — assignments write to the enclosing function frame. */
+  nonlocalNames?: string[];
 }
 
 /** The chart kinds the Plot board tab can render. */
@@ -217,6 +225,8 @@ export interface CallNode extends BaseNode {
   kind: 'Call';
   func: AstNode;
   args: AstNode[];
+  /** Trailing keyword arguments (`name=value`), e.g. `print(x, sep=' ')`. */
+  kwargs?: Array<{ name: string; value: AstNode }>;
 }
 
 /* —— Statements —— */
@@ -244,6 +254,8 @@ export interface FunctionDefNode extends BaseNode {
   kind: 'FunctionDef';
   name: string;
   params: string[];
+  /** A default expression for `params[i]` (trailing parameters only). */
+  defaults?: Array<AstNode | undefined>;
   body: AstNode[];
 }
 /** An `async def` — a coroutine function; calling it returns a coroutine. */
@@ -251,6 +263,7 @@ export interface CoroutineDefNode extends BaseNode {
   kind: 'CoroutineDef';
   name: string;
   params: string[];
+  defaults?: Array<AstNode | undefined>;
   body: AstNode[];
 }
 /** `await x` — a suspension point inside a coroutine (yields the tick to the loop). */
@@ -303,6 +316,16 @@ export interface GlobalNode extends BaseNode {
   kind: 'Global';
   names: string[];
 }
+/** `nonlocal name, name` — mark names to bind on the nearest enclosing function frame. */
+export interface NonlocalNode extends BaseNode {
+  kind: 'Nonlocal';
+  names: string[];
+}
+/** `del name` — remove a binding from the current frame (object lifetime). */
+export interface DelNode extends BaseNode {
+  kind: 'Del';
+  target: AstNode;
+}
 
 export type AstNode =
   | LiteralNode
@@ -333,7 +356,9 @@ export type AstNode =
   | WhileNode
   | BreakNode
   | ContinueNode
-  | GlobalNode;
+  | GlobalNode
+  | NonlocalNode
+  | DelNode;
 
 /* —— Goals / checks —— */
 

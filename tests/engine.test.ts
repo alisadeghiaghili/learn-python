@@ -173,6 +173,38 @@ describe('engine', () => {
     expect(runFresh('x = 1\ndef f():\n    global x\n    x = 2\nf()\nprint(x)').stdout).toEqual(['2']);
   });
 
+  test('default parameters fill omitted trailing args', () => {
+    expect(runFresh('def f(x=10):\n    return x\nprint(f())\nprint(f(5))').stdout).toEqual(['10', '5']);
+    expect(runFresh('def f(a=1, b=2):\n    return a + b\nprint(f())\nprint(f(10))\nprint(f(10, 20))').stdout).toEqual(['3', '12', '30']);
+  });
+
+  test('a mutable default is shared across calls (the foot-gun)', () => {
+    const s = runFresh('def f(x=[]):\n    x.append(1)\n    return x\na = f()\nb = f()\nprint(a is b, a, b)');
+    expect(s.stdout).toEqual(['True [1, 1] [1, 1]']);
+  });
+
+  test('the | operator merges two dicts into a new dict', () => {
+    expect(runFresh("d = {'a': 1}\ne = d | {'b': 2}\nprint(e)").stdout).toEqual(["{'a': 1, 'b': 2}"]);
+  });
+
+  test('|= merges a dict in place', () => {
+    expect(runFresh("d = {'a': 1}\nd |= {'b': 2}\nprint(d)").stdout).toEqual(["{'a': 1, 'b': 2}"]);
+  });
+
+  test('del removes a binding so the object becomes unreachable', () => {
+    const s = runFresh('a = [1]\nb = a\ndel a');
+    expect('a' in s.frames[0].locals).toBe(false);
+    expect(liveObjectIds(s).length).toBe(1); // b still holds it
+    const s2 = runFresh('a = [1]\ndel a');
+    expect(liveObjectIds(s2).length).toBe(0); // last ref gone → collected
+  });
+
+  test('print supports sep= and end= keyword arguments', () => {
+    expect(runFresh("print(1, 2, 3, sep='-')").stdout).toEqual(['1-2-3']);
+    expect(runFresh("print('a', end='')\nprint('b')").stdout).toEqual(['ab']);
+    expect(runFresh("print('a', end='!')").stdout).toEqual(['a!']);
+  });
+
   test('set literal de-duplicates and keeps set type', () => {
     const state = runFresh('s = {1, 2, 2, 3}');
     const id = state.frames[0].locals.s as string;

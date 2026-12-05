@@ -100,6 +100,10 @@ export function run(source: string, state: MemoryState): MemoryState {
     // leaving a parent container's cached repr stale. Recompute container
     // reprs so display, print, and goal checks all see the current value.
     refreshReprs(state);
+    // Flush any line left open by a `print(..., end='')` so the final stdout
+    // reflects the complete last line.
+    const st = state as MemoryState & { pendingLine?: string };
+    if (st.pendingLine) { state.stdout.push(st.pendingLine); st.pendingLine = ''; }
     // Recompute the refcount column for the RAM view from the now-final graph.
     computeRefCounts(state);
   } catch (err) {
@@ -349,6 +353,24 @@ function execStatement(node: AstNode, state: MemoryState): void {
           return;
         }
       }
+      // `dict |= other` merges in place (the same object), like `dict.update`.
+      if (node.op === '|' && typeof current === 'string' && state.heap[current]?.type === 'dict') {
+        const target = node.target;
+        if (target.kind === 'Name') {
+          const curObj = state.heap[current];
+          if (curObj.type !== 'dict') throw new Error(`TypeError: unsupported operand for |= (line ${node.line})`);
+          const rhsObj = state.heap[rhs as string];
+          if (!rhsObj || rhsObj.type !== 'dict') throw new Error(`TypeError: can only merge a dict (line ${node.line})`);
+          const entries = curObj.value as Array<[string, RtValue]>;
+          for (const [k, v] of rhsObj.value as Array<[string, RtValue]>) {
+            const existing = entries.find(([ek]) => ek === k);
+            if (existing) existing[1] = v;
+            else entries.push([k, v]);
+          }
+          curObj.repr = formatObject(curObj, state);
+          return;
+        }
+      }
       const combined = binOp(node.op, current, rhs, state, node.line);
       bindTarget(node.target, combined, state);
       return;
@@ -365,6 +387,7 @@ function execStatement(node: AstNode, state: MemoryState): void {
       const fn = allocObject('function', {
         name: node.name,
         params: [...node.params],
+        defaults: node.defaults?.map((d, i) => (d ? { param: node.params[i]!, value: evalExpr(d, state) } : undefined)),
         body: node.body,
       } as FunctionCode, `function ${node.name}`);
       // Store as a named frame binding to a code object; also keep callables in heap.
@@ -377,6 +400,7 @@ function execStatement(node: AstNode, state: MemoryState): void {
       const fn = allocObject('function', {
         name: node.name,
         params: [...node.params],
+        defaults: node.defaults?.map((d, i) => (d ? { param: node.params[i]!, value: evalExpr(d, state) } : undefined)),
         body: node.body,
         async: true,
       } as FunctionCode, `async function ${node.name}`);
@@ -454,6 +478,27 @@ function execStatement(node: AstNode, state: MemoryState): void {
     case 'Global': {
       const frame = currentFrame(state);
       frame.globalNames = [...new Set([...(frame.globalNames ?? []), ...node.names])];
+      return;
+    }
+    case 'Nonlocal': {
+      // A nonlocal name binds on the nearest enclosing *function* frame (not the
+      // module). Record it so later assignments target that frame.
+      const frame = currentFrame(state);
+      frame.nonlocalNames = [...new Set([...(frame.nonlocalNames ?? []), ...node.names])];
+      return;
+    }
+    case 'Del': {
+      // Remove the binding from the current frame (object lifetime: the last
+      // reference goes, so the heap object becomes unreachable and the canvas
+      // drops it). Only a plain Name target is supported.
+      if (node.target.kind !== 'Name') {
+        throw new Error(`SyntaxError: del supports a name target (line ${node.line})`);
+      }
+      const frame = currentFrame(state);
+      if (!(node.target.id in frame.locals)) {
+        throw new Error(`NameError: name '${node.target.id}' is not defined (line ${node.line})`);
+      }
+      delete frame.locals[node.target.id];
       return;
     }
     default:
@@ -534,7 +579,11 @@ function lookupName(name: string, state: MemoryState, line: number): RtValue {
 /** Collect the names assigned anywhere in a function/coroutine body. */
 function collectAssignedNames(body: AstNode[]): Set<string> {
   const names = new Set<string>();
+  const declaredGlobal = new Set<string>();
+  const declaredNonlocal = new Set<string>();
   const walk = (node: AstNode): void => {
+    if (node.kind === 'Global') { for (const n of node.names) declaredGlobal.add(n); return; }
+    if (node.kind === 'Nonlocal') { for (const n of node.names) declaredNonlocal.add(n); return; }
     switch (node.kind) {
       case 'Assign':
         if (node.target.kind === 'Name') names.add(node.target.id);
@@ -616,6 +665,12 @@ function collectAssignedNames(body: AstNode[]): Set<string> {
     }
   };
   for (const s of body) walk(s);
+  // A name declared global or nonlocal is NOT local to this body, so it is
+  // exempt from the local pre-scope (reading it falls through to the outer
+  // frame, and assigning it targets that frame via bindTarget).
+  for (const n of [...names]) {
+    if (declaredGlobal.has(n) || declaredNonlocal.has(n)) names.delete(n);
+  }
   return names;
 }
 
@@ -624,9 +679,16 @@ function collectAssignedNames(body: AstNode[]): Set<string> {
  */
 function bindTarget(target: AstNode, value: RtValue, state: MemoryState): void {
   if (target.kind === 'Name') {
-    // A name declared `global` binds on the module frame, not the local one.
+    // A name declared `global` binds on the module frame; a name declared
+    // `nonlocal` binds on the nearest enclosing function frame; otherwise the
+    // current frame.
     const cur = currentFrame(state);
-    const frame = cur.globalNames?.includes(target.id) ? state.frames[0]! : cur;
+    let frame = cur;
+    // global and nonlocal both escape to the enclosing scope. In this engine
+    // functions are one level deep, so the enclosing scope is the module frame.
+    if (cur.globalNames?.includes(target.id) || cur.nonlocalNames?.includes(target.id)) {
+      frame = state.frames[0]!;
+    }
     setFrameLocal(frame, target.id, value);
     return;
   }
@@ -816,7 +878,31 @@ function evalCall(node: Extract<AstNode, { kind: 'Call' }>, state: MemoryState):
     const name = node.func.id;
     if (name === 'print') {
       const parts = args.map((a) => printArg(a, state));
-      state.stdout.push(parts.join(' '));
+      // Keyword arguments: sep (the string between args) and end (the string
+      // after the last arg), both defaulting to CPython's ' ' and '\n'.
+      const kw = new Map<string, RtValue>();
+      for (const k of node.kwargs ?? []) kw.set(k.name, evalExpr(k.value, state));
+      const sep = kw.has('sep') ? printArg(kw.get('sep')!, state) : ' ';
+      const end = kw.has('end') ? printArg(kw.get('end')!, state) : '\n';
+      const text = parts.join(sep);
+      // stdout is an array of lines. `end=''` leaves the line open: the text is
+      // held in `state.pendingLine` and a later print concatenates onto it, so
+      // `print('a', end='')` then `print('b')` yields the single line `ab`.
+      const st = state as MemoryState & { pendingLine?: string };
+      let buf = (st.pendingLine ?? '') + text;
+      if (end === '\n' || end === '') {
+        // end=='' keeps the line open (no newline yet)
+        if (end === '\n') {
+          state.stdout.push(buf);
+          st.pendingLine = '';
+        } else {
+          st.pendingLine = buf;
+        }
+      } else {
+        // a custom non-newline end: it does not terminate the line either, so
+        // append the suffix and keep it open.
+        st.pendingLine = buf + end;
+      }
       return null;
     }
     if (name === 'len') {
@@ -997,20 +1083,33 @@ function callUserFunction(fnId: RtValue, args: RtValue[], state: MemoryState, li
   if (!fn || fn.type !== 'function') {
     throw new Error(`TypeError: object is not callable (line ${line})`);
   }
-  const { name, params, body, async: isAsync } = fn.value as FunctionCode;
-  if (args.length !== params.length) {
+  const { name, params, defaults, body, async: isAsync } = fn.value as FunctionCode;
+  // A parameter with no default is required; one with a default may be omitted.
+  // `required` = the count of leading params that have NO default. A param with a
+  // default (or any param after the first defaulted one) can be left out.
+  let required = 0;
+  while (required < params.length && !defaults?.[required]) required++;
+  if (args.length < required || args.length > params.length) {
     throw new Error(
       `TypeError: ${name}() takes ${params.length} positional argument(s) but ${args.length} were given (line ${line})`,
     );
   }
+  // Fill omitted trailing parameters with their default values (evaluated once
+  // at def time — the classic mutable-default foot-gun).
+  const bound: RtValue[] = [...args];
+  for (let i = args.length; i < params.length; i++) {
+    const d = defaults?.[i];
+    if (!d) throw new Error(`TypeError: ${name}() missing required argument '${params[i]}' (line ${line})`);
+    bound.push(d.value);
+  }
   // Calling a coroutine function does NOT run it — it returns a suspended
   // coroutine object (the whole point of async: the body runs later, on ticks).
   if (isAsync) {
-    return makeCoroutine(name, params, body, args, fnId as string, state);
+    return makeCoroutine(name, params, body, bound, fnId as string, state);
   }
   const frame: Frame = { name, locals: {} };
   params.forEach((p, i) => {
-    frame.locals[p] = args[i];
+    frame.locals[p] = bound[i];
   });
   state.frames.push(frame);
   // Pre-scope the frame's locals (CPython rule): any name assigned in the body
@@ -2997,6 +3096,26 @@ function binOp(op: string, left: RtValue, right: RtValue, state: MemoryState, li
     const n = toInt(right, state, line);
     if (n < 0n) throw new Error(`TypeError: string repetition must be non-negative (line ${line})`);
     return allocString((state.heap[left as string].value as string).repeat(Number(n)), state);
+  }
+
+  // Dict merge: `a | b` builds a NEW dict with b's entries over a's; `|=` is
+  // handled in the AugAssign case. This is the only use of `|` in the subset.
+  if (op === '|' && lt === 'dict' && rt === 'dict') {
+    const src = state.heap[left as string];
+    const dst = state.heap[right as string];
+    const merged: Array<[string, RtValue]> = [...(src.value as Array<[string, RtValue]>)];
+    for (const [k, v] of dst.value as Array<[string, RtValue]>) {
+      const existing = merged.find(([ek]) => ek === k);
+      if (existing) existing[1] = v;
+      else merged.push([k, v]);
+    }
+    const obj = allocObject('dict', merged, '');
+    state.heap[obj.id] = obj;
+    obj.repr = formatObject(obj, state);
+    return obj.id;
+  }
+  if (op === '|') {
+    throw new Error(`TypeError: unsupported operand type(s) for |: '${lt}' and '${rt}' (line ${line})`);
   }
 
   // Numeric operands: enforce Python's type rules. A non-number on either side
