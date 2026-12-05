@@ -69,8 +69,14 @@ export function renderMemory(svg: SVGSVGElement, state: MemoryState, edges: RefE
       const targetId = frame.locals[name];
       namePositions.set(`${frame.name}:${name}`, { x: 12 + FRAME_W, y: ny + NAME_H / 2, name, targetId, frame: frame.name });
       addText(svg, 24, ny + NAME_H / 2, name, COLORS.ink, 13, 'start', 'middle', 'IBM Plex Mono, monospace');
-      const kind = valueKind(targetId, state);
-      addText(svg, 12 + FRAME_W - 12, ny + NAME_H / 2, kind, COLORS.muted, 10, 'end', 'middle');
+      // Draw the value of a primitive binding (x = 3) so a rebind is visible;
+      // a heap reference shows only its type and its edge (issue #23).
+      const prim = primitiveDisplay(targetId);
+      if (prim !== null) {
+        addText(svg, 46, ny + NAME_H / 2, `= ${prim}`, COLORS.teal, 12, 'start', 'middle', 'IBM Plex Mono, monospace');
+      } else {
+        addText(svg, 12 + FRAME_W - 12, ny + NAME_H / 2, valueKind(targetId, state), COLORS.muted, 10, 'end', 'middle');
+      }
       ny += NAME_H;
     }
     y += h + 12;
@@ -121,6 +127,19 @@ function valueKind(targetId: RtValue, state: MemoryState): string {
   if (typeof targetId === 'bigint') return 'int';
   if (typeof targetId === 'number') return 'float';
   return 'value';
+}
+
+/**
+ * The display text of a primitive frame binding, or null when the binding is a
+ * heap reference (drawn as an edge + type tag instead). Letting a frame show
+ * `x = 3` is what makes a rebind visible (issue #23).
+ */
+function primitiveDisplay(v: RtValue): string | null {
+  if (v === null) return 'None';
+  if (typeof v === 'boolean') return v ? 'True' : 'False';
+  if (typeof v === 'bigint') return v.toString();
+  if (typeof v === 'number') return Number.isInteger(v) ? `${v}.0` : String(v);
+  return null;
 }
 
 /**
