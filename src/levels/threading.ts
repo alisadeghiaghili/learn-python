@@ -177,7 +177,7 @@ Where it pays off and where this model stops.
         brief: 'Define `bump(box)` and build `w = t.Thread(bump, (box,))`. A **thread** object does not run yet — it is a not-started call that shares the module memory.',
         hint: 'w = t.Thread(bump, (box,))',
         start: 'import threading as t\nbox = [0]\ndef bump(box):\n    v = box[0]\n    box[0] = v + 1',
-        par: 1,
+        command: 1,
         difficulty: 2,
         goal: {
           type: 'predicates',
@@ -195,7 +195,7 @@ Where it pays off and where this model stops.
         brief: 'Build the thread, then `w.start()` and `w.join()`. The join is the **scheduler** — it runs the thread to completion, and the shared `box` changes from `[0]` to `[1]`.',
         hint: 'w.start()\nw.join()',
         start: 'import threading as t\nbox = [0]\ndef bump(box):\n    v = box[0]\n    box[0] = v + 1\nw = t.Thread(bump, (box,))',
-        par: 2,
+        command: 2,
         difficulty: 3,
         goal: {
           type: 'predicates',
@@ -213,7 +213,7 @@ Where it pays off and where this model stops.
         brief: 'Run **two** threads that each bump the same `box`, with no lock. Preempted statement-by-statement, both read `box[0]=0` before either writes — so `box` ends at **1, not 2**. That lost update is the data race.',
         hint: 't1.start()\nt2.start()\nt1.join()',
         start: 'import threading as t\nbox = [0]\ndef bump(box):\n    v = box[0]\n    box[0] = v + 1\nt1 = t.Thread(bump, (box,))\nt2 = t.Thread(bump, (box,))',
-        par: 3,
+        command: 3,
         difficulty: 4,
         goal: {
           type: 'predicates',
@@ -235,7 +235,7 @@ Where it pays off and where this model stops.
         brief: 'Give each thread a shared `lk = t.Lock()` and wrap the read-modify-write in `lk.acquire()` / `lk.release()`. Now only one thread is inside at a time — the box ends at **2**. The race is gone.',
         hint: 't1.start()\nt2.start()\nt1.join()',
         start: 'import threading as t\nbox = [0]\ndef bump(box, lk):\n    lk.acquire()\n    v = box[0]\n    box[0] = v + 1\n    lk.release()\nlk = t.Lock()\nt1 = t.Thread(bump, (box, lk))\nt2 = t.Thread(bump, (box, lk))',
-        par: 3,
+        command: 3,
         difficulty: 5,
         goal: {
           type: 'predicates',
@@ -258,7 +258,7 @@ Where it pays off and where this model stops.
         brief: 'Two threads, one lock: `hold` takes the lock, prints, releases; `wait_then` tries to take it and **blocks** until `hold` releases, then proceeds. The output order proves the lock ordered them: `A holds` before `B proceeds`.',
         hint: 'ta.start()\ntb.start()\nta.join()',
         start: 'import threading as t\ndef hold(lk):\n    lk.acquire()\n    print("A holds")\n    lk.release()\ndef wait_then(lk):\n    lk.acquire()\n    print("B proceeds")\n    lk.release()\nlk = t.Lock()\nta = t.Thread(hold, (lk,))\ntb = t.Thread(wait_then, (lk,))',
-        par: 3,
+        command: 3,
         difficulty: 5,
         goal: {
           type: 'predicates',

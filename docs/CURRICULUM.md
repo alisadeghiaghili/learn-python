@@ -184,10 +184,10 @@ predicates — same pattern.
 
 `tests/levels.test.ts` is invariant-based so the catalog can grow without
 touching the test. It enforces: unique ids; every level has brief/hint/solution/
-lesson/difficulty/par/learning/fieldNotes **and `eli`**; the `eli`↔difficulty
+lesson/difficulty/command/learning/fieldNotes **and `eli`**; the `eli`↔difficulty
 pairing; the catalog spans all five bands; every series with a `deepLesson` ramps
 through the core ELI bands; and — the important one — **every level's own
-`solution` solves its goal within `par + 2` statements.** That last gate is what
+`solution` solves its goal within `command + 2` statements.** That last gate is what
 proves the whole catalog actually works, not just compiles. Set
 `LEVEL_FILTER=<series-id>` to run the (expensive) solvability gate on one series.
 
@@ -628,7 +628,7 @@ exemplar, **asyncio** as the concurrency exemplar, and **matplotlib/plotly last*
 4. **Predicates** — what the goal asserts, in `checks.ts`.
 5. **Tests** — engine tests for the operations, *before* the levels.
 6. **Levels** — one 5-ladder series in `src/levels/<lib>.ts`, every level `eli`-
-   banded, solution solves the goal within `par + 2`.
+   banded, solution solves the goal within `command + 2`.
 7. **Deep lesson** — the ELI5→ELI-PHD ramp with at least one schematic; wire it
    via `schematicBlock(...)`.
 8. **Catalog** — add the series to `src/levels/index.ts`; run `npx tsc --noEmit`

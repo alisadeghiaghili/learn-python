@@ -71,8 +71,8 @@ export interface UiCopy {
   tryLabel: string;
   nowChip: string;
   hintLabel: string;
-  bestSoFar: (best: number, par: number) => string;
-  idealSolution: (par: number) => string;
+  bestSoFar: (best: number, cmd: number) => string;
+  idealSolution: (cmd: number) => string;
   youAreLearning: string;
   fieldNotesTitle: string;
 
@@ -86,7 +86,7 @@ export interface UiCopy {
   undid: string;
   envReset: string;
   unknownCommand: (c: string) => string;
-  golf: (used: number, par: number) => string;
+  golf: (used: number, cmd: number) => string;
   metaHint: (h: string) => string;
 
   // —— levels modal
@@ -137,12 +137,12 @@ export interface UiCopy {
   // —— level clear
   okLevelComplete: (golf: string) => string;
   golfOnPar: string;
-  golfStatements: (n: number, par: number) => string;
+  golfStatements: (n: number, cmd: number) => string;
   celebrateTitle: string;
   celebrateBadge: string;
   celebrateNext: (name: string) => string;
   celebrateEnd: string;
-  celebrateStats: (n: number, par: number) => string;
+  celebrateStats: (n: number, cmd: number) => string;
   keepGoing: string;
   nextAction: (name: string) => string;
   browseLevels: string;

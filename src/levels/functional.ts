@@ -17,7 +17,7 @@ export const series: Sequence[] = [
         brief: 'With `d` a `defaultdict(int)`, read a key that does not exist yet. A plain dict would raise `KeyError`; here `n` should come back as `0` — and the key is now stored.',
         hint: "import collections as c, then d = c.defaultdict(int), then n = d['missing']",
         start: 'import collections as c',
-        par: 2,
+        command: 2,
         difficulty: 2,
         goal: {
           type: 'predicates',
@@ -41,7 +41,7 @@ Reading \`d['missing']\` does two things at once: it returns \`0\` **and** store
         brief: 'Use `d = c.defaultdict(list)` and read `d["nums"]`. A plain int factory would hand back a number — here the factory builds a brand-new empty list, a fresh heap box.',
         hint: "d = c.defaultdict(list), then xs = d['nums']",
         start: 'import collections as c',
-        par: 2,
+        command: 2,
         difficulty: 3,
         goal: {
           type: 'predicates',
@@ -65,7 +65,7 @@ This is the workhorse pattern for **grouping**: \`by_category[name].append(item)
         brief: 'With `xs = [\'1\', \'2\']`, build `ms = map(int, xs)`, then pull the first result off with `next(ms)`. `ms` is not a list — it is a *lazy iterator* that remembers both the source and the function it applies.',
         hint: 'ms = map(int, xs), then a = next(ms)',
         start: "xs = ['1', '2']",
-        par: 2,
+        command: 2,
         difficulty: 3,
         goal: {
           type: 'predicates',
@@ -88,7 +88,7 @@ Call \`next(ms)\` and it pulls one raw element from the source, runs \`int\` on 
         brief: 'With `xs = [0, 1, 2, 3]`, build `fs = filter(bool, xs)` and pull the first result. `0` is falsy, so the filter **skips it** and hands back `1`.',
         hint: 'fs = filter(bool, xs), then a = next(fs)',
         start: 'xs = [0, 1, 2, 3]',
-        par: 2,
+        command: 2,
         difficulty: 3,
         goal: {
           type: 'predicates',

@@ -111,7 +111,7 @@ Where it pays off and where it breaks.
         brief: 'Import pandas as `pd` and build `s = pd.Series([1, 2, 3])`. A Series is a column: one **buffer** of numbers plus a row index.',
         hint: 's = pd.Series([1, 2, 3])',
         start: 'import pandas as pd',
-        par: 1,
+        command: 1,
         difficulty: 1,
         goal: {
           type: 'predicates',
@@ -129,7 +129,7 @@ Where it pays off and where it breaks.
         brief: 'Build `df = pd.DataFrame({"x": [1, 2], "y": [3, 4]})`. The rows are poured into ONE **buffer** (row-major: `[1, 3, 2, 4]`), wrapped with column names and an index.',
         hint: 'df = pd.DataFrame({"x": [1, 2], "y": [3, 4]})',
         start: 'import pandas as pd',
-        par: 1,
+        command: 1,
         difficulty: 2,
         goal: {
           type: 'predicates',
@@ -147,7 +147,7 @@ Where it pays off and where it breaks.
         brief: 'Take `c = df["x"]`. Selecting one column by name returns a **Series** — the x-values, with the frame\'s index.',
         hint: 'c = df["x"]',
         start: 'import pandas as pd\ndf = pd.DataFrame({"x": [1, 2], "y": [3, 4]})',
-        par: 1,
+        command: 1,
         difficulty: 3,
         goal: {
           type: 'predicates',
@@ -165,7 +165,7 @@ Where it pays off and where it breaks.
         brief: 'Slice `v = df.iloc[1:3]`. An `iloc` row-slice is NOT a copy — it is a **view**: a second window onto the *same* buffer `df` already uses.',
         hint: 'v = df.iloc[1:3]',
         start: 'import pandas as pd\ndf = pd.DataFrame({"x": [1, 2, 3], "y": [4, 5, 6]})',
-        par: 1,
+        command: 1,
         difficulty: 4,
         goal: {
           type: 'predicates',
@@ -183,7 +183,7 @@ Where it pays off and where it breaks.
         brief: 'The pandas finale. `v = df.iloc[1:3]` is a *view* that **shares** `df`\'s buffer; `c = df.copy()` is *independent* — it owns a **new** buffer. Show the contrast.',
         hint: 'v = df.iloc[1:3] (shares), then c = df.copy() (independent)',
         start: 'import pandas as pd\ndf = pd.DataFrame({"x": [1, 2, 3], "y": [4, 5, 6]})',
-        par: 2,
+        command: 2,
         difficulty: 5,
         goal: {
           type: 'predicates',

@@ -17,7 +17,7 @@ export const series: Sequence[] = [
         brief: 'Shallow-copy a dict that holds a nested list. `b` becomes a *new* dict, but it still points at the **same** inner list as `a`. See two amber edges reach one list box.',
         hint: 'b = a.copy()  (or: import copy as cp, then b = cp.copy(a))',
         start: "a = {'k': [1, 2]}",
-        par: 1,
+        command: 1,
         difficulty: 2,
         goal: {
           type: 'predicates',
@@ -37,7 +37,7 @@ Watch the canvas: two dicts, one shared list box in the middle with two amber ed
         brief: 'Deep-copy `a` so that `b` is **fully independent** — even the inner list is a separate object. No box is shared between them.',
         hint: 'import copy as cp, then b = cp.deepcopy(a)',
         start: "a = {'k': [1, 2]}",
-        par: 2,
+        command: 2,
         difficulty: 3,
         goal: {
           type: 'predicates',
@@ -57,7 +57,7 @@ Contrast with the last level: there the inner list was shared (shallow); here it
         brief: 'Shallow-copy `a`, then append to the shared inner list through `a`. Because `b` shares that list, `b` changes too — without touching it.',
         hint: 'a[1].append(3) edits the shared inner list.',
         start: 'a = [1, [2]]\nb = a.copy()',
-        par: 1,
+        command: 1,
         difficulty: 3,
         goal: {
           type: 'predicates',

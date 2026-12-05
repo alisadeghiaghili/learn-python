@@ -41,9 +41,9 @@ Plotting & Capstone
 ```
 
 Every level has a brief, an optional hint, a **goal** (a predicate or a target
-memory snapshot), a statement **par** for golf, and a worked solution. The test
+memory snapshot), a **command** budget (the ideal number of statements), and a worked solution. The test
 suite runs every solution against its goal, so the entire catalog is proven
-solvable within `par + 2` statements — not merely compilable.
+solvable within `command + 2` statements — not merely compilable.
 
 ## What you see
 
@@ -94,7 +94,7 @@ Free-play mode: type Python-subset statements. Meta-commands:
 | `goal` / `guide` | focus the right-hand guide panel |
 | `hint` | the level hint |
 | `solution` | reveal the solution |
-| `golf` | statements used vs par |
+| `golf` | statements used vs the command budget |
 | `undo` | undo the last statement |
 | `reset` | reset the level / sandbox |
 | `sandbox` | free-play mode |
@@ -152,7 +152,7 @@ src/engine/    the simulated runtime — tokenizer, parser, evaluator, memory mo
                record-replay stepper — plus goal checks (checks.ts), the
                "TreeCompare" analogue
 src/levels/    the 16-series / 88-level catalog: one file per series, each with
-               goals, par, solutions, and deep lessons
+               goals, command budget, solutions, and deep lessons
 src/ui/        app shell, memory canvas, RAM board, plot board, schematic (SVG)
                engine, REPL, dialogs, script editor
 src/i18n/      the full trilingual copy (English is the source of truth)

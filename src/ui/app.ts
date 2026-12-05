@@ -647,7 +647,7 @@ export class App {
     this.levelCompleted = true;
     const level = this.level;
     const used = this.statementsUsed;
-    const par = level.par;
+    const cmd = level.command;
     const prev = this.progress[level.id];
     this.progress[level.id] = {
       solved: true,
@@ -656,7 +656,7 @@ export class App {
     saveProgress(this.progress);
 
     const u = ui();
-    const golf = used <= par ? u.golfOnPar : u.golfStatements(used, par);
+    const golf = used <= cmd ? u.golfOnPar : u.golfStatements(used, cmd);
     this.terminal.push('ok', u.okLevelComplete(golf));
 
     const nextRaw = allLevels()[levelIndex(level.id) + 1];
@@ -672,7 +672,7 @@ export class App {
         <h3 class="celebrate-title">${escapeHtml(level.name)}</h3>
         <p class="celebrate-sub"><code>${escapeHtml(level.id)}</code></p>
         <p class="celebrate-cheer">${escapeHtml(cheer)}</p>
-        <div class="celebrate-stats">${u.celebrateStats(used, par)}</div>
+        <div class="celebrate-stats">${u.celebrateStats(used, cmd)}</div>
         ${
           next
             ? `<div class="celebrate-next">${renderMarkdown(u.celebrateNext(next.name))}</div>`
@@ -806,7 +806,7 @@ export class App {
   private bestNote(level: Level): string {
     const u = ui();
     const best = this.progress[level.id]?.bestStatements;
-    return best !== undefined ? u.bestSoFar(best, level.par) : u.idealSolution(level.par);
+    return best !== undefined ? u.bestSoFar(best, level.command) : u.idealSolution(level.command);
   }
 
   /* —— Meta commands —— */
@@ -869,7 +869,7 @@ export class App {
         this.terminal.clear();
         return;
       case 'golf':
-        if (this.level) this.terminal.push('meta', u.golf(this.statementsUsed, this.level.par));
+        if (this.level) this.terminal.push('meta', u.golf(this.statementsUsed, this.level.command));
         return;
       default:
         this.terminal.push('err', u.unknownCommand(cmd));
@@ -949,9 +949,9 @@ export class App {
               <span class="id">${isStart ? '▶ ' : ''}${escapeHtml(l.id)}</span>
               <span class="name">${escapeHtml(l.name)}</span>
               <span class="chip ${solved ? 'ok' : ''}" title="${escapeHtml(u.legendDifficulty)} ${l.difficulty}/5" aria-label="${escapeHtml(u.legendDifficulty)} ${l.difficulty} / 5">
-                ${solved ? `✓ ${p?.bestStatements ?? l.par}` : `<span class="diff-dots" aria-hidden="true">${renderDiffDots(l.difficulty)}</span>`}
+                ${solved ? `✓ ${p?.bestStatements ?? l.command}` : `<span class="diff-dots" aria-hidden="true">${renderDiffDots(l.difficulty)}</span>`}
               </span>
-              <span class="par-note">ideal ${l.par} command${l.par === 1 ? '' : 's'}</span>
+              <span class="par-note">ideal ${l.command} command${l.command === 1 ? '' : 's'}</span>
             </button>`;
           })
           .join('');

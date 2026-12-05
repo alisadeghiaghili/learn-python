@@ -393,8 +393,8 @@ export interface Level {
   hint: string;
   /** Source run to seed the level (empty for a clean slate). */
   start: string;
-  /** Statement-golf par. */
-  par: number;
+  /** The ideal number of commands (statements) to solve the level. */
+  command: number;
   /** Difficulty 1–5, shown as a dot rating in the catalog. */
   difficulty: number;
   goal: GoalSpec;

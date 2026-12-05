@@ -17,7 +17,7 @@ export const series: Sequence[] = [
         brief: 'Create `it` as an iterator over the list `xs` using `iter`. `it` is a *new object* that remembers its place in `xs`.',
         hint: 'it = iter(xs)',
         start: 'xs = [1, 2, 3]',
-        par: 1,
+        command: 1,
         difficulty: 2,
         goal: { type: 'predicates', predicates: [preds.iteratesOver('it', 'xs')] },
         solution: 'it = iter(xs)',
@@ -34,7 +34,7 @@ Watch the canvas: a new \`list_iterator\` box appears, with an edge back to the 
         brief: 'Call `next(it)` to pull the first element off the iterator and move its cursor forward.',
         hint: 'first = next(it)',
         start: 'xs = [1, 2, 3]\nit = iter(xs)',
-        par: 1,
+        command: 1,
         difficulty: 2,
         goal: {
           type: 'predicates',
@@ -54,7 +54,7 @@ The cursor is real state stored on the iterator object — you can watch it adva
         brief: 'Make **two** iterators over the same list. Advancing one must not move the other — each has its own cursor.',
         hint: 'it = iter(xs) and jt = iter(xs), then next(jt)',
         start: 'xs = [1, 2, 3]',
-        par: 3,
+        command: 3,
         difficulty: 3,
         goal: {
           type: 'predicates',
@@ -80,7 +80,7 @@ The canvas shows two iterator boxes both edged at one list, but their cursors ar
         brief: 'Call `next(it)` until the iterator has walked every element — it ends up **exhausted** (cursor at the end).',
         hint: 'next(it) three times over [1, 2, 3]',
         start: 'xs = [1, 2, 3]\nit = iter(xs)',
-        par: 3,
+        command: 3,
         difficulty: 3,
         goal: {
           type: 'predicates',

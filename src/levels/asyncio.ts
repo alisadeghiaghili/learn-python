@@ -153,7 +153,7 @@ Where it pays off and where this model stops.
         brief: 'Define `async def greet():` and call `c = greet()`. Calling it does NOT run the body — it returns a **coroutine**, a saved place in the function.',
         hint: 'c = greet()',
         start: 'async def greet():\n    print("hi")\n    await None',
-        par: 1,
+        command: 1,
         difficulty: 2,
         goal: {
           type: 'predicates',
@@ -171,7 +171,7 @@ Where it pays off and where this model stops.
         brief: 'Build `c = greet()` (a coroutine) and `t = a.create_task(c)`. A **task** is a *named handle* to a coroutine — the unit the event loop schedules.',
         hint: 't = a.create_task(c)',
         start: 'import asyncio as a\nasync def greet():\n    print("hi")\n    await None\nc = greet()',
-        par: 1,
+        command: 1,
         difficulty: 3,
         goal: {
           type: 'predicates',
@@ -189,7 +189,7 @@ Where it pays off and where this model stops.
         brief: 'Create a task `t = a.create_task(greet())` and start the loop with `a.run(t)`. The loop steps the task to completion — its `print` appears.',
         hint: 'a.run(t)',
         start: 'import asyncio as a\nasync def greet():\n    print("hi")\n    await None\nt = a.create_task(greet())',
-        par: 1,
+        command: 1,
         difficulty: 3,
         goal: {
           type: 'predicates',
@@ -207,7 +207,7 @@ Where it pays off and where this model stops.
         brief: 'Two tasks, `a.run(t1, t2)`. Task 1 prints, then `await`s — it **suspends**, and the loop hands the tick to task 2 before coming back. Watch the output interleave.',
         hint: 'a.run(t1, t2)',
         start: 'import asyncio as a\nasync def first():\n    print("1a")\n    await None\n    print("1b")\nasync def second():\n    print("2")\nt1 = a.create_task(first())\nt2 = a.create_task(second())',
-        par: 1,
+        command: 1,
         difficulty: 4,
         goal: {
           type: 'predicates',
@@ -230,7 +230,7 @@ Where it pays off and where this model stops.
         brief: 'Two cooperating tasks over a **shared list**: `producer` appends, `consumer` reads, each yielding on `await`. Run them both — they interleave and the consumer sees what the producer wrote.',
         hint: 'a.run(tp, tc)',
         start: 'import asyncio as a\nitems = []\nasync def producer():\n    items.append("p1")\n    await None\n    items.append("p2")\nasync def consumer():\n    await None\n    print(items[0])\ntp = a.create_task(producer())\ntc = a.create_task(consumer())',
-        par: 1,
+        command: 1,
         difficulty: 5,
         goal: {
           type: 'predicates',

@@ -43,7 +43,7 @@ test('catalog is well-formed: unique ids, valid fields, valid ELI bands', () => 
     expect(level.lesson, `${level.id} missing lesson`).toBeTruthy();
     expect(level.difficulty, `${level.id} difficulty out of range`).toBeGreaterThanOrEqual(1);
     expect(level.difficulty, `${level.id} difficulty out of range`).toBeLessThanOrEqual(5);
-    expect(level.par, `${level.id} par must be >= 1`).toBeGreaterThanOrEqual(1);
+    expect(level.command, `${level.id} command must be >= 1`).toBeGreaterThanOrEqual(1);
     expect(Array.isArray(level.learning), `${level.id} learning must be an array`).toBe(true);
     expect(Array.isArray(level.fieldNotes), `${level.id} fieldNotes must be an array`).toBe(true);
     // The ELI band is a first-class attribute and must pair with difficulty.
@@ -68,14 +68,14 @@ test('every series with a deep lesson ramps through the core ELI bands', () => {
   }
 });
 
-test('every level has a solution that meets the goal within par', () => {
+test('every level has a solution that meets the goal within command', () => {
   for (const level of allLevels()) {
     const source = level.start.trim() ? level.start + '\n' + level.solution : level.solution;
     const state = runFresh(source);
     const result = checkGoal(level.goal, snapshot(state), state);
     expect(result.ok, `${level.id}: ${result.message}`).toBe(true);
     const used = countStatements(level.solution);
-    expect(used, `${level.id} golf par too tight (used ${used}, par ${level.par})`).toBeLessThanOrEqual(level.par + 2);
+    expect(used, `${level.id} command budget too tight (used ${used}, command ${level.command})`).toBeLessThanOrEqual(level.command + 2);
   }
 });
 

@@ -17,7 +17,7 @@ export const series: Sequence[] = [
         brief: 'Bind `xs` to `[1, 2]`, then set index 0 to 9 so the list becomes `[9, 2]` — same object, new contents.',
         hint: 'xs[0] = 9',
         start: '',
-        par: 2,
+        command: 2,
         difficulty: 2,
         goal: {
           type: 'predicates',
@@ -37,7 +37,7 @@ Subscript assignment mutates the container it names, which is exactly what you e
         brief: 'Create `d = {"lang": "Python"}` then add the key `"level"` with value `1`. Keys and values both live inside the heap object.',
         hint: "d['level'] = 1",
         start: '',
-        par: 2,
+        command: 2,
         difficulty: 2,
         goal: {
           type: 'predicates',
@@ -57,7 +57,7 @@ Keys are part of the object; setting a brand-new key grows the object in place. 
         brief: 'Create tuple `t = (1, 2)` and bind `u = t`. They are the same object because `u = t` copies the reference.',
         hint: 't = (1, 2) then u = t',
         start: '',
-        par: 2,
+        command: 2,
         difficulty: 2,
         goal: {
           type: 'predicates',
@@ -77,7 +77,7 @@ Tuples are immutable, so that shared object can never change: there is no in-pla
         brief: 'Build the set `s = {1, 2, 2, 3}`. Sets store only unique values, so the duplicate 2 disappears.',
         hint: 's = {1, 2, 2, 3}',
         start: '',
-        par: 1,
+        command: 1,
         difficulty: 3,
         goal: {
           type: 'predicates',

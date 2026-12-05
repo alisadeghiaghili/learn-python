@@ -113,7 +113,7 @@ Where this model pays off and where it breaks.
         brief: 'Import numpy as `np` and build `a = np.array([1, 2, 3])`. An ndarray is a *window* over a separate **buffer** box that holds the raw numbers — two boxes, not one.',
         hint: 'a = np.array([1, 2, 3])',
         start: 'import numpy as np',
-        par: 1,
+        command: 1,
         difficulty: 2,
         goal: {
           type: 'predicates',
@@ -133,7 +133,7 @@ The name \`a\` points at the ndarray box, which in turn points at the buffer box
         brief: 'Copy `a` into `b` with `.copy()`. `b` must get its **own** buffer — two names, two windows, two *separate* buffers.',
         hint: 'b = a.copy()',
         start: 'import numpy as np\na = np.array([1, 2])',
-        par: 1,
+        command: 1,
         difficulty: 3,
         goal: {
           type: 'predicates',
@@ -153,7 +153,7 @@ Watch the canvas: two ndarray boxes, each with its own amber edge to a *differen
         brief: 'Slice `a[:2]` into `v`. A numpy slice is NOT a copy — it is a **view**: a second window onto the *same* buffer `a` already uses.',
         hint: 'v = a[:2]',
         start: 'import numpy as np\na = np.array([1, 2, 3])',
-        par: 1,
+        command: 1,
         difficulty: 3,
         goal: {
           type: 'predicates',
@@ -173,7 +173,7 @@ On the canvas you now see two ndarray boxes (\`a\` and \`v\`) with amber edges t
         brief: '`v = a[:2]` is a view of `a`. Write `v[0] = 9`. Because `v` and `a` share one buffer, `a` **changes too** — you never touched it.',
         hint: 'v[0] = 9 writes through the shared buffer.',
         start: 'import numpy as np\na = np.array([1, 2, 3])\nv = a[:2]',
-        par: 1,
+        command: 1,
         difficulty: 4,
         goal: {
           type: 'predicates',
@@ -197,7 +197,7 @@ The canvas makes it unavoidable: one buffer box, two windows, one write, two obs
         brief: 'The numpy finale. `b = a + 1` is *vectorized* — it reads `a` and builds a **new** buffer `[2. 3. 4.]`. Then `s = b.sum()` folds that buffer into a single scalar.',
         hint: 'b = a + 1 (a new array), then s = b.sum()',
         start: 'import numpy as np\na = np.array([1, 2, 3])',
-        par: 2,
+        command: 2,
         difficulty: 4,
         goal: {
           type: 'predicates',
