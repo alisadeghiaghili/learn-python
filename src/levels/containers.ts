@@ -101,6 +101,40 @@ Sets are a great fit for “membership” questions — \`x in s\` — and for d
         learning: ['Sets hold unique values only', 'A set is a heap object, like a list or dict'],
         fieldNotes: ['`set(a) | set(b)` unions two collections', 'Empty sets must be written `set()`, not `{}` (that is an empty dict)'],
       },
+      {
+        id: 'the-grid',
+        eli: 'eli20',
+        name: 'The grid foot-gun',
+        brief: '`[[0] * 3] * 3` looks like a 3×3 grid but is **one inner list, repeated**. Change one cell and the whole column changes. Build a grid where each row is its own list.',
+        hint: 'Use a loop (or a list comprehension idea) to make three separate inner lists.',
+        start: '',
+        command: 3,
+        difficulty: 4,
+        goal: {
+          type: 'predicates',
+          predicates: [
+            preds.hasType('g', 'list'),
+            (snap) => {
+              const m = snap.frames[snap.frames.length - 1]!;
+              const id = m.locals.g;
+              if (typeof id !== 'string' || !snap.heap[id]) return 'Build g as a list of three rows.';
+              const rows = snap.heap[id].value as string[];
+              if (rows.length !== 3) return `g has ${rows.length} row(s), expected 3.`;
+              const rowIds = rows.filter((r) => typeof r === 'string' && r.startsWith('h_obj_'));
+              if (rowIds.length !== 3 || new Set(rowIds).size !== 3) return 'Each of the three rows must be its OWN list (not the same one repeated).';
+              return true;
+            },
+          ],
+        },
+        solution: 'g = []\nfor i in range(3):\n    g.append([0, 0, 0])',
+        lesson: `The tempting one-liner \`g = [[0] * 3] * 3\` does **not** build nine independent cells. \`[0] * 3\` makes one inner list \`[0, 0, 0]\`, and \`[inner] * 3\` repeats *the same reference* three times. So \`g[0]\`, \`g[1]\`, and \`g[2]\` are all the **same** list object.
+
+Set \`g[0][0] = 9\` and you see 9 in the first cell of **every** row — because there is only one inner list, aliased three times. The canvas shows three row names converging on one list box.
+
+The fix is to build a *fresh* inner list per row — a loop that \`append\`s a new \`[0, 0, 0]\` three times. Now each row is its own object, and changing one cell touches only that row.`,
+        learning: ['`[[0]*3]*3` repeats one list reference, not three lists', 'Build a grid with a fresh inner list per row'],
+        fieldNotes: ['The same trap with `defaultdict` or any mutable default', 'List comprehensions (`[[0]*3 for _ in range(3)]`) avoid it in real Python'],
+      },
     ],
   },
 ];

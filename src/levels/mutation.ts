@@ -79,7 +79,30 @@ This makes \`get\` the idiomatic way to read optional entries without wrapping e
 
 This is the basis of configuration layering — start with defaults, then \`update\` with user overrides.`,
         learning: ['`.update()` merges another dict in place', 'Existing keys are overwritten; new keys are added'],
-        fieldNotes: ['`defaults.update(user_config)` is a standard config pattern', 'In real Python the `|` operator merges into a *new* dict instead of mutating — this sandbox does not parse `|` yet'],
+        fieldNotes: ['`defaults.update(user_config)` is a standard config pattern', 'The `|` operator builds a *new* merged dict; `|=` (and `.update`) merge in place'],
+      },
+      {
+        id: 'in-place-plus',
+        eli: 'eli15',
+        name: '+= is in place, + is not',
+        brief: 'Two names share a list. `a += [2]` extends the *same* list (the alias sees it); `a = a + [2]` builds a *new* list and rebinds `a` (the alias does not).',
+        hint: 'Use a += [2] so b sees the growth.',
+        start: 'a = [1]\nb = a',
+        command: 3,
+        difficulty: 3,
+        goal: {
+          type: 'predicates',
+          predicates: [preds.hasRepr('b', '[1, 2]')],
+        },
+        solution: 'a = [1]\nb = a\na += [2]',
+        lesson: `Here \`a\` and \`b\` point at the **same** list. Now two operations look similar but are not:
+
+- \`a += [2]\` is \`list.__iadd__\` — it **extends the existing list in place**. Since \`b\` shares that list, \`b\` grows too: \`[1, 2]\`.
+- \`a = a + [2]\` builds a **brand-new** list from \`a + [2]\` and rebinds \`a\` to it. \`b\` still points at the old \`[1]\`.
+
+The goal is \`b == [1, 2]\`, which only the in-place \`+=\` achieves. This is the same mutation-vs-rebinding split you met with functions, now on the operator.`,
+        learning: ['`list += other` extends in place (aliases see it)', '`list = list + other` builds a new list and rebinds'],
+        fieldNotes: ['The same split applies to `+=` on ints: ints are immutable, so it is always a rebind', 'Watch the canvas: one box with two edges vs two boxes'],
       },
     ],
   },

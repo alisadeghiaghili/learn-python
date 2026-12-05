@@ -306,5 +306,27 @@ Fülle den Körper mit der In-Place-Variante und rufe dann \`f(xs)\` auf. Die Te
       learning: ['Ein Parameter ist ein lokaler Name für das übergebene Objekt', 'Das Objekt zu verändern entkommt dem Aufruf; den Namen neu zu binden, nicht'],
       fieldNotes: ['Deshalb ist `def f(xs=[]):` eine Falle (veränderliche Standardwerte)', 'Übergeibe eine Kopie, wenn der Aufrufende seine Daten nicht verändert haben will'],
     },
+    'mutable-default-arg': {
+      name: 'Der veränderliche Standardwert',
+      brief: 'Ein Standardwert wird **einmal**, bei `def`, ausgewertet und von jedem Aufruf, der ihn weglässt, *geteilt*. Rufe `f()` zweimal auf — beide Aufrufe wachsen dieselbe Liste.',
+      lesson: `Wenn ein Parameter einen **Standardwert** wie \`x=[]\` hat, wertet Python dieses \`[]\` **einmal** aus, wenn die Funktion definiert wird, und legt das Ergebnis auf die Funktion. Jeder Aufruf, der \`x\` weglässt, verwendet dann *dasselbe* List-Objekt.
+
+Also \`a = f()\` hängt 1 an die geteilte Liste an und gibt sie zurück; \`b = f()\` hängt 1 an **derselben** Liste erneut an. \`a\` und \`b\` sind keine zwei Ein-Element-Listen — sie sind zwei Namen für eine Liste, die jetzt \`[1, 1]\` ist. Das ist die klassische veränderliche-Standardwerte-Falle.
+
+(Falls du pro Aufruf eine frische Liste willst: \`def f(x=None): if x is None: x = []\`.)`,
+      learning: ['Ein Standardwert wird einmal, bei def, ausgewertet', 'Ein veränderlicher Standardwert wird von jedem Aufruf, der ihn weglässt, geteilt'],
+      fieldNotes: ['Nutze `None` als Standardwert und baue den Container im Körper', 'Einer der meistzitierten Python-Gotchas'],
+    },
+    'unbound-local': {
+      name: 'Das ungebundene Lokale',
+      brief: 'Ein Name, der irgendwo im Funktionskörper zugewiesen wird, ist für den *ganzen* Körper lokal. Lies ihn **vor** der Zuweisung, und Python wirft `UnboundLocalError`.',
+      lesson: `Die Scope-Regel: **wird ein Name irgendwo im Funktionskörper zugewiesen, ist er für den ganzen Körper lokal** — von der ersten bis zur letzten Zeile. Also macht in \`bump\` das \`x = 2\` das \`x\` überall in der Funktion lokal, einschließlich der \`print(x)\`-Zeile, die *vor* der Zuweisung läuft.
+
+Bei diesem \`print\` hat das lokale \`x\` noch keinen Wert, also wirft Python \`UnboundLocalError\`. Das modulweite \`x = 1\` wird nie konsultiert, weil der Name lokal ist, kein Fall-through.
+
+Das ist das „Subtile", vor dem die Rebind-Lektion gewarnt hat — und nun kannst du es geschehen sehen. Führe die Lösung aus, und der Fehler erscheint in der Konsole.`,
+      learning: ['Ein Name, der in einer Funktion zugewiesen wird, ist für den ganzen Körper lokal', 'Das Lesen vor der Zuweisung wirft UnboundLocalError'],
+      fieldNotes: ['Deklariere `global x`, um den Modulnamen absichtlich zu lesen/schreiben', 'Ein Linter (pyflakes) fängt das vor dem Lauf ab'],
+    },
   },
 };

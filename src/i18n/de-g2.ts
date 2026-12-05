@@ -84,6 +84,23 @@ Der Visualizer hält diesen Unterschied sichtbar: \`x\` steht allein im Frame, w
 
 Vergleiche das mit einer Liste (nächste Serie): Bei einer Liste teilt \`b = a\` ein einzelnes Objekt. Ob eine Zuweisung teilt oder kopiert, hängt allein davon ab, ob der Wert ein Heap-Objekt ist.`,
     },
+    'delete-a-name': {
+      name: 'Einen Namen löschen',
+      brief: 'Zwei Namen teilen eine Liste. `del`e einen — die Liste lebt noch (der andere Name hält sie). `del`e den letzten — die Liste verlässt den Heap.',
+      learning: [
+        'del entfernt einen Namen, nicht das Objekt',
+        'Ein Objekt lebt, bis seine letzte Referenz weg ist',
+      ],
+      fieldNotes: [
+        '`del` ist, wie ein Scope seine Locals beim Verlassen frei gibt',
+        'Zählung der Referenzen (RAM-Tab) entscheidet über „letzte Referenz“',
+      ],
+      lesson: `Ein Name ist nur ein Pfeil. \`del a\` entfernt *diesen Pfeil* — nicht das Objekt. Hier teilen \`a\` und \`b\` eine Liste, also lebt die Liste nach \`del a\` weiter, weil \`b\` noch auf sie zeigt.
+
+Nur wenn **jeder** Name auf einem Objekt gelöscht wird, wird es unerreichbar und verlässt den Heap (das Canvas lässt es fallen). Das ist die Objekt-Lebenszeit: ein Objekt lebt, solange etwas auf es referenziert.
+
+Beobachte das Canvas: nach \`del a\` bleibt die List-Box (eine Kante); nach \`del b\` verschwindet sie (null Kanten).`,
+    },
     'list-update-in-place': {
       name: 'List in-place aktualisieren',
       brief: 'Bindet `xs` an `[1, 2]` und setzt Index 0 auf 9, damit die Liste `[9, 2]` wird — dasselbe Objekt, neuer Inhalt.',
@@ -144,6 +161,23 @@ Da Tuples sich nicht ändern können, kannst du sie frei herumreichen und sogar 
 
 Sets eignen sich hervorragend für „Mitgliedschafts“-Fragen — \`x in s\` — und zum Deduplizieren einer Liste mit \`set(my_list)\`.`,
     },
+    'the-grid': {
+      name: 'Die Grid-Falle',
+      brief: '`[[0] * 3] * 3` sieht aus wie ein 3×3-Grid, ist aber **eine innere Liste, dreifach wiederholt**. Ändere eine Zelle, und die ganze Spalte ändert sich. Baue ein Grid, in dem jede Reihe ihre eigene Liste ist.',
+      learning: [
+        '`[[0]*3]*3` wiederholt eine Listenreferenz, nicht drei Listen',
+        'Baue ein Grid mit einer frischen inneren Liste pro Reihe',
+      ],
+      fieldNotes: [
+        'Dieselbe Falle bei `defaultdict` oder jedem veränderlichen Standardwert',
+        'List-Comprehensions (`[[0]*3 for _ in range(3)]`) vermeiden es in echtem Python',
+      ],
+      lesson: `Der verlockende Einzeiler \`g = [[0] * 3] * 3\` baut **nicht** neun unabhängige Zellen. \`[0] * 3\` macht eine innere Liste \`[0, 0, 0]\`, und \`[inner] * 3\` wiederholt *die gleiche Referenz* dreimal. Also sind \`g[0]\`, \`g[1]\` und \`g[2]\` alle **dasselbe** Listenobjekt.
+
+Setze \`g[0][0] = 9\`, und du siehst 9 in der ersten Zelle **jeder** Reihe — denn es gibt nur eine innere Liste, dreimal aliasiert. Das Canvas zeigt drei Zeilen-Namen, die auf eine List-Box zulaufen.
+
+Die Lösung: pro Reihe eine *frische* innere Liste bauen — eine Schleife, die dreimal eine neue \`[0, 0, 0]\` \`append\`ed. Jetzt ist jede Reihe ihr eigenes Objekt.`,
+    },
     'grow-with-append': {
       name: 'Mit append vergrößern',
       brief: 'Bindet `a = [1]` und vergrößert sie mit `a.append(2)` zu `[1, 2]`. Das Objekt bleibt dasselbe, nur länger.',
@@ -158,6 +192,24 @@ Sets eignen sich hervorragend für „Mitgliedschafts“-Fragen — \`x in s\` �
       lesson: `Methoden wie \`append\` mutieren das Objekt in-place und geben \`None\` zurück. Der Name \`a\` zeigt weiterhin auf dieselbe Liste — sie ist nur länger geworden.
 
 Das unterscheidet sich von \`a = a + [2]\`, das eine *neue* Liste bauen und \`a\` neu binden würde. Append editiert; Konkatenation bindet neu.`,
+    },
+    'in-place-plus': {
+      name: '+= ist in-place, + nicht',
+      brief: 'Zwei Namen teilen eine Liste. `a += [2]` verlängert die *gleiche* Liste in-place (der Alias sieht es); `a = a + [2]` baut eine *neue* Liste und bindet `a` neu (der Alias sieht es nicht).',
+      learning: [
+        '`list += other` verlängert in-place (Aliasse sehen es)',
+        '`list = list + other` baut eine neue Liste und bindet neu',
+      ],
+      fieldNotes: [
+        'Dasselbe gilt für `+=` auf ints: ints sind unveränderlich, also ist es immer ein Neubinden',
+        'Beobachte das Canvas: eine Box mit zwei Kanten vs. zwei Boxen',
+      ],
+      lesson: `Hier zeigen \`a\` und \`b\` auf **dieselbe** Liste. Zwei ähnliche, aber nicht gleiche Operationen:
+
+- \`a += [2]\` ist \`list.__iadd__\` — es **verlängert die bestehende Liste in-place**. Da \`b\` dieselbe Liste teilt, wächst auch \`b\`: \`[1, 2]\`.
+- \`a = a + [2]\` baut eine **völlig neue** Liste aus \`a + [2]\` und bindet \`a\` neu darauf. \`b\` zeigt weiter auf das alte \`[1]\`.
+
+Das Ziel ist \`b == [1, 2]\`, das nur das in-place \`+=\` erreicht. Das ist derselbe Mutate-vs-Rebind-Schnitt, den du bei Funktionen kennengelernt hast, jetzt auf dem Operator.`,
     },
     'pop-returns': {
       name: 'Pop gibt zurück',

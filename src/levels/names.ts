@@ -104,6 +104,30 @@ Compare this with a list (next series): for a list, \`b = a\` shares one object.
         learning: ['Assigning a value copies the value', 'Assigning a reference copies the arrow'],
         fieldNotes: ['This is why you can “rebind” an int freely without side effects', 'Immutable values make for safe defaults in function signatures'],
       },
+      {
+        id: 'delete-a-name',
+        eli: 'eli15',
+        name: 'Delete a name',
+        brief: 'Two names share a list. `del` one of them — the list is still alive (the other name holds it). `del` the last name — the list leaves the heap.',
+        hint: 'del a, then del b to free the list.',
+        start: 'a = [1, 2]\nb = a',
+        command: 4,
+        difficulty: 3,
+        goal: {
+          type: 'predicates',
+          predicates: [
+            (snap) => !('a' in snap.frames[snap.frames.length - 1]!.locals) && !('b' in snap.frames[snap.frames.length - 1]!.locals) ? true : 'del both a and b so the list has no names left.',
+          ],
+        },
+        solution: 'a = [1, 2]\nb = a\ndel a\ndel b',
+        lesson: `A name is just an arrow. \`del a\` removes *that arrow* — it does not delete the object. Here \`a\` and \`b\` share one list, so after \`del a\` the list still lives, because \`b\` still points at it.
+
+Only when **every** name on the object is deleted does the object become unreachable and leave the heap (the canvas drops it). That is object lifetime: an object lives as long as something references it.
+
+Watch the canvas: after \`del a\` the list box stays (one edge); after \`del b\` it vanishes (zero edges).`,
+        learning: ['del removes a name, not the object', 'An object lives until its last reference is gone'],
+        fieldNotes: ['`del` is how a scope frees its locals on exit', 'Reference counting (the RAM tab) is what decides "last reference"'],
+      },
     ],
   },
 ];
