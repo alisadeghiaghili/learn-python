@@ -429,7 +429,7 @@ function execStatement(node: AstNode, state: MemoryState): void {
       return;
     }
     default:
-      throw new Error(`RuntimeError: unsupported statement ${node.kind}`);
+      throw new Error(`SyntaxError: '${node.kind}' is not supported in this course yet (line ${node.line})`);
   }
 }
 
@@ -648,7 +648,7 @@ function evalExpr(node: AstNode, state: MemoryState): RtValue {
     }
     case 'Attribute':
       // Method references are only ever immediately called; resolve in evalCall.
-      throw new Error(`RuntimeError: unsupported expression ${node.kind}`);
+      throw new Error(`SyntaxError: a bare attribute (e.g. a.b) is not supported — call it (a.b()) (line ${node.line})`);
     case 'Call': {
       return evalCall(node, state);
     }
@@ -662,7 +662,7 @@ function evalExpr(node: AstNode, state: MemoryState): RtValue {
       return evalExpr(node.value, state);
     }
     default:
-      throw new Error(`RuntimeError: unsupported expression ${node.kind}`);
+      throw new Error(`SyntaxError: '${node.kind}' is not supported in this course yet (line ${node.line})`);
   }
 }
 

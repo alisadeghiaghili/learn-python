@@ -28,8 +28,9 @@ class Parser {
   private expect(type: TokenType, value?: string): Token {
     const tok = this.peek();
     if (!tok || tok.type !== type || (value !== undefined && tok.value !== value)) {
-      const got = tok ? `${tok.type} ${JSON.stringify(tok.value)}` : 'EOF';
-      throw new Error(`SyntaxError: expected ${type} ${value ?? ''}, got ${got}`);
+      const got = tok ? (type === 'NAME' || type === 'KEYWORD' ? `"${tok.value}"` : `${tok.value} (line ${tok.line})`) : 'end of input';
+      const want = value !== undefined ? `"${value}"` : type;
+      throw new Error(`SyntaxError: expected ${want}, got ${got}`);
     }
     return this.next();
   }
@@ -133,6 +134,11 @@ class Parser {
       }
       this.eatNewline();
       return { kind: 'Global', names, line: tok.line };
+    }
+    // A keyword that only makes sense in other positions (class, lambda, from)
+    // is a clear "not supported here" rather than a baffling token error.
+    if (tok.type === 'KEYWORD' && (tok.value === 'class' || tok.value === 'lambda' || tok.value === 'from')) {
+      throw new Error(`SyntaxError: '${tok.value}' is not supported in this course yet (line ${tok.line})`);
     }
     return this.parseSimpleStatement();
   }
