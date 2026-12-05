@@ -101,10 +101,14 @@ export class TerminalView {
   private wrapEl: HTMLElement;
   private ghostEl: HTMLElement;
   private hintEl: HTMLElement;
+  private promptEl: HTMLElement;
   private lines: LogLine[] = [];
   private history: string[] = [];
   private historyIdx = -1;
   private draft = '';
+  /** Accumulates a multi-line block while its continuation prompt is active. */
+  private cont = '';
+  private inCont = false;
   private hint = '';
   private extraCompletions: string[] = [];
   private wordCycle: string[] = [];
@@ -131,7 +135,7 @@ export class TerminalView {
       <div class="term-log" id="term-log" role="log" aria-live="polite" dir="ltr"></div>
       <div class="term-hint" id="term-hint" hidden dir="ltr"></div>
       <div class="term-input-row" dir="ltr">
-        <label class="prompt" for="term-input">&gt;&gt;&gt; </label>
+        <label class="prompt" id="term-prompt" for="term-input">&gt;&gt;&gt; </label>
         <div class="term-input-wrap" id="term-input-wrap">
           <div class="term-ghost" id="term-ghost" aria-hidden="true"></div>
           <input
@@ -152,6 +156,7 @@ export class TerminalView {
     this.wrapEl = root.querySelector('#term-input-wrap')!;
     this.ghostEl = root.querySelector('#term-ghost')!;
     this.hintEl = root.querySelector('#term-hint')!;
+    this.promptEl = root.querySelector('#term-prompt')!;
 
     root.querySelector('#term-btn-script')?.addEventListener('click', () => {
       this.onOpenEditor();
@@ -194,7 +199,40 @@ export class TerminalView {
 
   clear(): void {
     this.lines = [];
+    this.inCont = false;
+    this.cont = '';
+    this.setPrompt('>>> ');
     this.render();
+  }
+
+  /** A statement that opens an indented block (if/for/while/def/: ...) needs
+   *  continuation lines, like CPython's `...` prompt (issue #39). */
+  private needsContinuation(s: string): boolean {
+    return s.replace(/#.*/, '').trimEnd().endsWith(':');
+  }
+
+  /** Accumulate a multi-line block; a blank line (or a non-continuation line)
+   *  submits the whole block at once so indentation is preserved. */
+  private submitContinuation(value: string): void {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === ':') {
+      this.inCont = false;
+      this.setPrompt('>>> ');
+      return; // a blank line ends the block
+    }
+    this.cont += (this.cont ? '\n' : '') + value.replace(/\s+$/, '');
+    if (this.needsContinuation(trimmed)) {
+      this.setPrompt('... ');
+      return;
+    }
+    this.inCont = false;
+    this.setPrompt('>>> ');
+    this.onSubmit(this.cont);
+    this.cont = '';
+  }
+
+  private setPrompt(text: string): void {
+    if (this.promptEl) this.promptEl.textContent = text;
   }
 
   private render(): void {
@@ -413,6 +451,11 @@ export class TerminalView {
       this.inputEl.value = '';
       this.wordCycle = [];
       this.wordKey = '';
+      if (this.inCont) {
+        this.inCont = false;
+        this.cont = '';
+        this.setPrompt('>>> ');
+      }
       this.syncGhost();
       return;
     }
@@ -422,13 +465,23 @@ export class TerminalView {
       const value = this.inputEl.value;
       this.inputEl.value = '';
       const trimmed = value.trim();
-      if (trimmed) {
+      if (trimmed && !this.inCont) {
         this.history.push(trimmed);
         this.historyIdx = this.history.length;
       }
       this.wordCycle = [];
       this.wordKey = '';
-      this.onSubmit(value);
+      if (this.inCont) {
+        this.submitContinuation(value);
+      } else if (this.needsContinuation(value)) {
+        // An `if/for/def/...:` opens a block: keep collecting its indented
+        // lines at the `...` prompt before running (issue #39).
+        this.inCont = true;
+        this.cont = value.replace(/\s+$/, '');
+        this.setPrompt('... ');
+      } else {
+        this.onSubmit(value);
+      }
       this.focus();
       this.syncGhost();
       return;
