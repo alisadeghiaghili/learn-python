@@ -2,7 +2,7 @@
  * Goal checking for levels (analogue of LGB TreeCompare).
  */
 
-import type { GoalResult, GoalSpec, MemoryState, PlotKind, Snapshot, SnapshotHeapObject } from './types';
+import type { AstNode, GoalResult, GoalSpec, MemoryState, PlotKind, Snapshot, SnapshotHeapObject } from './types';
 
 /**
  * Deep structural equality of two snapshot fragments.
@@ -220,6 +220,55 @@ export const preds = {
       if (!id) return `Define function '${name}'.`;
       const obj = snapshot.heap[id as string];
       return obj && obj.type === 'function' ? true : `'${name}' is not a function.`;
+    };
+  },
+
+  /**
+   * The function's body both *reads* and *assigns* a name that is not a
+   * parameter — the read-before-assign shape that raises `UnboundLocalError`.
+   * Used to gate the unbound-local level so `def bump(): pass` cannot pass.
+   */
+  hasReadBeforeAssign(name: string) {
+    return (snapshot: Snapshot): boolean | string => {
+      const module = snapshot.frames[snapshot.frames.length - 1];
+      const id = module.locals[name];
+      if (!id) return `Define function '${name}'.`;
+      const obj = snapshot.heap[id as string];
+      if (!obj || obj.type !== 'function') return `'${name}' is not a function.`;
+      const code = obj.value as { params: string[]; body: AstNode[] };
+      const params = new Set(code.params ?? []);
+      const reads = new Set<string>();
+      const assigns = new Set<string>();
+      const walk = (n: AstNode | null | undefined): void => {
+        if (!n) return;
+        switch (n.kind) {
+          case 'Name': reads.add(n.id); break;
+          case 'Assign': if (n.target.kind === 'Name') assigns.add(n.target.id); walk(n.value); break;
+          case 'AugAssign': if (n.target.kind === 'Name') assigns.add(n.target.id); walk(n.value); break;
+          case 'ExprStatement': walk(n.expr); break;
+          case 'Return': walk(n.value); break;
+          case 'BinOp': walk(n.left); walk(n.right); break;
+          case 'Compare': walk(n.left); walk(n.right); break;
+          case 'BoolOp': walk(n.left); walk(n.right); break;
+          case 'UnaryOp': walk(n.operand); break;
+          case 'Call': walk(n.func); n.args.forEach(walk); break;
+          case 'Subscript': walk(n.object); walk(n.index); break;
+          case 'Slice': walk(n.object); walk(n.start); walk(n.stop); walk(n.step); break;
+          case 'Attribute': walk(n.object); break;
+          case 'List': case 'Tuple': case 'Set': n.elts.forEach(walk); break;
+          case 'Dict': n.keys.forEach(walk); n.values.forEach(walk); break;
+          case 'For': assigns.add(n.target); walk(n.iterable); n.body.forEach(walk); break;
+          case 'If': walk(n.test); n.body.forEach(walk); n.elifs.forEach((b) => { walk(b.test); b.body.forEach(walk); }); if (n.elseBody) n.elseBody.forEach(walk); break;
+          case 'While': walk(n.test); n.body.forEach(walk); break;
+          case 'FunctionDef': case 'CoroutineDef': n.body.forEach(walk); break;
+          default: break;
+        }
+      };
+      (code.body ?? []).forEach(walk);
+      const shared = [...assigns].find((a) => reads.has(a) && !params.has(a));
+      return shared !== undefined
+        ? true
+        : `'${name}' should read a local name before assigning it (the UnboundLocalError trap).`;
     };
   },
 

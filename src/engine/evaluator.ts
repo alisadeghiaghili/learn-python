@@ -100,16 +100,18 @@ export function run(source: string, state: MemoryState): MemoryState {
     // leaving a parent container's cached repr stale. Recompute container
     // reprs so display, print, and goal checks all see the current value.
     refreshReprs(state);
-    // Flush any line left open by a `print(..., end='')` so the final stdout
-    // reflects the complete last line.
-    const st = state as MemoryState & { pendingLine?: string };
-    if (st.pendingLine) { state.stdout.push(st.pendingLine); st.pendingLine = ''; }
     // Recompute the refcount column for the RAM view from the now-final graph.
     computeRefCounts(state);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     state.errors.push(message);
     throw err;
+  } finally {
+    // Flush any line left open by a `print(..., end='')` so the final stdout
+    // reflects the complete last line. This runs even when the run errored, so
+    // a half-printed line is never silently dropped *or* leaked into the next
+    // run's output.
+    if (state.pendingLine) { state.stdout.push(state.pendingLine); state.pendingLine = ''; }
   }
   return state;
 }
@@ -481,9 +483,16 @@ function execStatement(node: AstNode, state: MemoryState): void {
       return;
     }
     case 'Nonlocal': {
-      // A nonlocal name binds on the nearest enclosing *function* frame (not the
-      // module). Record it so later assignments target that frame.
+      // A nonlocal name binds on the nearest enclosing *function* frame (never
+      // the module). Record it so later assignments target that frame, and
+      // reject it up front if no enclosing function frame binds the name — the
+      // same rejection CPython makes at the declaration.
       const frame = currentFrame(state);
+      for (const n of node.names) {
+        if (!resolveNonlocal(n, state)) {
+          throw new Error(`SyntaxError: no binding for nonlocal '${n}' found (line ${node.line})`);
+        }
+      }
       frame.nonlocalNames = [...new Set([...(frame.nonlocalNames ?? []), ...node.names])];
       return;
     }
@@ -675,6 +684,23 @@ function collectAssignedNames(body: AstNode[]): Set<string> {
 }
 
 /**
+ * Resolve a `nonlocal` name to the frame it binds on: the *nearest enclosing
+ * function* frame (never the module) that already holds the name or assigns it
+ * somewhere in its body. Returns null when no enclosing function frame binds it
+ * — which CPython rejects with `SyntaxError: no binding for nonlocal`.
+ *
+ * Frames are laid out `[module, outer, ..., current]`; the walk starts one
+ * frame out from the current one and stops before the module (index 0).
+ */
+function resolveNonlocal(name: string, state: MemoryState): Frame | null {
+  for (let i = state.frames.length - 2; i >= 1; i--) {
+    const frame = state.frames[i]!;
+    if (name in frame.locals || frame.assignedNames?.includes(name)) return frame;
+  }
+  return null;
+}
+
+/**
  * Assign to a target expression.
  */
 function bindTarget(target: AstNode, value: RtValue, state: MemoryState): void {
@@ -684,10 +710,14 @@ function bindTarget(target: AstNode, value: RtValue, state: MemoryState): void {
     // current frame.
     const cur = currentFrame(state);
     let frame = cur;
-    // global and nonlocal both escape to the enclosing scope. In this engine
-    // functions are one level deep, so the enclosing scope is the module frame.
-    if (cur.globalNames?.includes(target.id) || cur.nonlocalNames?.includes(target.id)) {
+    if (cur.globalNames?.includes(target.id)) {
       frame = state.frames[0]!;
+    } else if (cur.nonlocalNames?.includes(target.id)) {
+      const target_ = resolveNonlocal(target.id, state);
+      if (!target_) {
+        throw new Error(`SyntaxError: no binding for nonlocal '${target.id}' found (line ${target.line})`);
+      }
+      frame = target_;
     }
     setFrameLocal(frame, target.id, value);
     return;
@@ -872,6 +902,17 @@ function evalExpr(node: AstNode, state: MemoryState): RtValue {
  * Evaluate a call expression (builtins, methods, user functions).
  */
 function evalCall(node: Extract<AstNode, { kind: 'Call' }>, state: MemoryState): RtValue {
+  // Keyword arguments are only modelled for `print` (sep= / end=). Any other
+  // call using `name=value` would silently drop the keyword, so fail loudly
+  // with a message that names the limitation instead.
+  if (node.kwargs && node.kwargs.length > 0) {
+    const isPrint = node.func.kind === 'Name' && node.func.id === 'print';
+    if (!isPrint) {
+      throw new Error(
+        `TypeError: keyword arguments are only supported for print (sep=, end=) in this course (line ${node.line})`,
+      );
+    }
+  }
   const args = node.args.map((a) => evalExpr(a, state));
 
   if (node.func.kind === 'Name') {
@@ -885,23 +926,18 @@ function evalCall(node: Extract<AstNode, { kind: 'Call' }>, state: MemoryState):
       const sep = kw.has('sep') ? printArg(kw.get('sep')!, state) : ' ';
       const end = kw.has('end') ? printArg(kw.get('end')!, state) : '\n';
       const text = parts.join(sep);
-      // stdout is an array of lines. `end=''` leaves the line open: the text is
-      // held in `state.pendingLine` and a later print concatenates onto it, so
-      // `print('a', end='')` then `print('b')` yields the single line `ab`.
-      const st = state as MemoryState & { pendingLine?: string };
-      let buf = (st.pendingLine ?? '') + text;
-      if (end === '\n' || end === '') {
-        // end=='' keeps the line open (no newline yet)
-        if (end === '\n') {
-          state.stdout.push(buf);
-          st.pendingLine = '';
-        } else {
-          st.pendingLine = buf;
-        }
+      // stdout is an array of lines. A print whose `end` is not a newline leaves
+      // the line open: the text is held in `state.pendingLine` and a later print
+      // concatenates onto it, so `print('a', end='')` then `print('b')` yields
+      // the single line `ab`. The end of a run flushes whatever is left.
+      const buf = (state.pendingLine ?? '') + text;
+      if (end === '\n') {
+        state.stdout.push(buf);
+        state.pendingLine = '';
+      } else if (end === '') {
+        state.pendingLine = buf; // keep the line open
       } else {
-        // a custom non-newline end: it does not terminate the line either, so
-        // append the suffix and keep it open.
-        st.pendingLine = buf + end;
+        state.pendingLine = buf + end; // custom end: append it, stay open
       }
       return null;
     }
@@ -1114,9 +1150,13 @@ function callUserFunction(fnId: RtValue, args: RtValue[], state: MemoryState, li
   state.frames.push(frame);
   // Pre-scope the frame's locals (CPython rule): any name assigned in the body
   // is local for the whole body, so reading it before assignment is
-  // UnboundLocalError, not a fall-through to the module value (issue #11).
+  // UnboundLocalError, not a fall-through to the module value (issue #11). The
+  // same set also lets `nonlocal` resolve to this frame before the name is
+  // assigned, so store it on the frame as well as the lookup map.
   const frameKey = name + '@' + (state.frames.length - 1); // top frame's index
-  localAssignmentNames.set(frameKey, collectAssignedNames(body));
+  const preScope = collectAssignedNames(body);
+  localAssignmentNames.set(frameKey, preScope);
+  frame.assignedNames = [...preScope];
   let result: RtValue;
   try {
     result = runFunctionBody(body, state, frame, name);
@@ -3114,7 +3154,23 @@ function binOp(op: string, left: RtValue, right: RtValue, state: MemoryState, li
     obj.repr = formatObject(obj, state);
     return obj.id;
   }
+  // Set union: `a | b` with a set on either side and a set/list/tuple on the
+  // other builds a NEW set of both collections' unique members (CPython's
+  // `set.__or__` / `__ror__`). Dicts keep their own merge above.
   if (op === '|') {
+    const setSide = lt === 'set' ? left : rt === 'set' ? right : null;
+    const otherSide = setSide === left ? right : left;
+    const otherType = setSide === null ? '' : typeName(otherSide, state);
+    if (setSide !== null && ['set', 'list', 'tuple'].includes(otherType)) {
+      const a = (state.heap[setSide as string].value as RtValue[]) ?? [];
+      const b = (state.heap[otherSide as string]?.value as RtValue[]) ?? [];
+      const seen = new Map<string, RtValue>();
+      for (const v of [...a, ...b]) seen.set(displayValue(v, state), v);
+      const obj = allocObject('set', [...seen.values()], '');
+      state.heap[obj.id] = obj;
+      obj.repr = formatObject(obj, state);
+      return obj.id;
+    }
     throw new Error(`TypeError: unsupported operand type(s) for |: '${lt}' and '${rt}' (line ${line})`);
   }
 

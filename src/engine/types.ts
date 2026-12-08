@@ -64,6 +64,12 @@ export interface Frame {
   globalNames?: string[];
   /** Names declared `nonlocal` in this frame — assignments write to the enclosing function frame. */
   nonlocalNames?: string[];
+  /**
+   * Every name assigned anywhere in this frame's function body (the local
+   * pre-scope). Used to resolve `nonlocal` targets and to raise
+   * `UnboundLocalError` on a read before assignment.
+   */
+  assignedNames?: string[];
 }
 
 /** The chart kinds the Plot board tab can render. */
@@ -123,6 +129,12 @@ export interface MemoryState {
    * iteration. Ignored by snapshot()/goals — a pure replay aid for the canvas.
    */
   trace?: MemoryState[];
+  /**
+   * The output line left open by a `print(..., end='')` that has not been
+   * terminated with a newline yet. A later `print` appends to it; the end of a
+   * run (even an errored one) flushes it to `stdout`.
+   */
+  pendingLine?: string;
 }
 
 /* —— Tokens —— */

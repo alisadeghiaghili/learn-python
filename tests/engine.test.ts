@@ -4,7 +4,7 @@
 
 import { describe, test, expect } from 'vitest';
 
-import { runFresh, displayValue, snapshot, referenceEdges, liveObjectIds } from '../src/engine/session';
+import { runFresh, createSession, displayValue, snapshot, referenceEdges, liveObjectIds } from '../src/engine/session';
 import { setTraceEnabled, isTraceEnabled } from '../src/engine/evaluator';
 import { checkGoal, preds, deepEqual } from '../src/engine/checks';
 
@@ -203,6 +203,32 @@ describe('engine', () => {
     expect(runFresh("print(1, 2, 3, sep='-')").stdout).toEqual(['1-2-3']);
     expect(runFresh("print('a', end='')\nprint('b')").stdout).toEqual(['ab']);
     expect(runFresh("print('a', end='!')").stdout).toEqual(['a!']);
+  });
+
+  test('nonlocal binds to the nearest enclosing function frame', () => {
+    const s = runFresh('def outer():\n    count = 0\n    def inner():\n        nonlocal count\n        count = count + 1\n    inner()\n    return count\nprint(outer())');
+    expect(s.stdout).toEqual(['1']);
+  });
+
+  test('nonlocal with no enclosing binding is a SyntaxError (as in CPython)', () => {
+    expect(() => runFresh('x = 1\ndef f():\n    nonlocal x\n    x = 2\nf()')).toThrow(/no binding for nonlocal/);
+  });
+
+  test('the | operator unions two sets', () => {
+    expect(runFresh('a = {1, 2}\nb = {2, 3}\nprint(a | b)').stdout).toEqual(['{1, 2, 3}']);
+    expect(runFresh('a = {1, 2}\nprint(a | [3])').stdout).toEqual(['{1, 2, 3}']);
+  });
+
+  test('keyword arguments on a non-print call raise a clear TypeError', () => {
+    expect(() => runFresh('def f(a, b):\n    return a + b\nprint(f(a=1, b=2))')).toThrow(/keyword arguments are only supported for print/);
+  });
+
+  test("a print(end='') line is flushed even when the run errors (no leak)", () => {
+    const sess = createSession();
+    expect(() => sess.run("print('a', end='')\n1/0")).toThrow(/ZeroDivisionError/);
+    const s2 = sess.run("print('b')");
+    // 'a' was flushed by the errored run, so it does not bleed into the next one
+    expect(s2.stdout).toEqual(['a', 'b']);
   });
 
   test('set literal de-duplicates and keeps set type', () => {

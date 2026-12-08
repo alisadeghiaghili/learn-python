@@ -63,7 +63,7 @@ So \`x = 2\` inside \`bump\` creates a brand-new local \`x\` in the function’s
 
 This is the most common “my function didn’t change my global” surprise. (The rule also explains a subtler error: if \`bump\` *read* \`x\` first and assigned it later, Python would raise \`UnboundLocalError\`, because that \`x\` is local but has no value yet.) To deliberately rebind the module’s name, declare \`global x\` first.`,
         learning: ['An assignment to a name inside a function creates a local', 'Rebinding a local does not affect the outer scope'],
-        fieldNotes: ['In real Python, `global x` (or `nonlocal`) deliberately rebinds an outer name — this sandbox does not run it yet', 'Mutating a shared mutable object *does* escape the function — rebinding does not'],
+        fieldNotes: ['`global x` rebinds the module name from inside a function; `nonlocal x` (in a nested function) rebinds an enclosing name — both run here', 'Mutating a shared mutable object *does* escape the function — rebinding does not'],
       },
       {
         id: 'mutate-argument',
@@ -99,7 +99,7 @@ Fill the body with the mutate-in-place version, then call \`f(xs)\`. The split �
         difficulty: 4,
         goal: {
           type: 'predicates',
-          predicates: [preds.hasFunction('f'), preds.hasRepr('a', '[1, 1]'), preds.hasRepr('b', '[1, 1]')],
+          predicates: [preds.hasFunction('f'), preds.aliased('a', 'b'), preds.hasRepr('a', '[1, 1]'), preds.hasRepr('b', '[1, 1]')],
         },
         solution: 'def f(x=[]):\n    x.append(1)\n    return x\na = f()\nb = f()',
         lesson: `When a parameter has a **default** like \`x=[]\`, Python evaluates that \`[]\` **once**, when the function is defined, and stores the result on the function. Every call that omits \`x\` then uses that *same* list object.
@@ -121,14 +121,14 @@ So \`a = f()\` appends 1 to the shared list and returns it; \`b = f()\` appends 
         difficulty: 4,
         goal: {
           type: 'predicates',
-          predicates: [preds.hasFunction('bump')],
+          predicates: [preds.hasFunction('bump'), preds.hasReadBeforeAssign('bump')],
         },
         solution: 'x = 1\ndef bump():\n    print(x)\n    x = 2',
         lesson: `The scope rule is: **if a name is assigned anywhere in a function body, it is local to the whole body** — from the first line to the last. So in \`bump\`, the \`x = 2\` makes \`x\` local everywhere in the function, including the \`print(x)\` line that runs *before* the assignment.
 
 At that \`print\`, the local \`x\` has no value yet, so Python raises \`UnboundLocalError\`. The module-level \`x = 1\` is never consulted, because the name is local, not a fall-through.
 
-This is the "subtle one" the rebinding lesson warned about — and now you can watch it happen. Run the solution and the error appears in the console.`,
+This is the "subtle one" the rebinding lesson warned about. Defining \`bump\` is the whole task — but the moment you call it (\`bump()\` in the console), Python raises \`UnboundLocalError\`, because the read of \`x\` happens before the assignment that makes it local.`,
         learning: ['A name assigned in a function is local to the whole body', 'Reading it before the assignment raises UnboundLocalError'],
         fieldNotes: ['Declare `global x` to deliberately read/write the module name', 'A linter (pyflakes) catches this before you run it'],
       },

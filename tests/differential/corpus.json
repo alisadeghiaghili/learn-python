@@ -180,5 +180,26 @@
     "source": "d = {'a': 1}\ne = d | {'b': 2}\nprint(e)",
     "expected": { "kind": "ok", "text": "{'a': 1, 'b': 2}" },
     "expect": "parity"
+  },
+  {
+    "id": "nonlocal-nested",
+    "note": "nonlocal binds to the nearest enclosing function frame, so inner rebinds outer's count",
+    "source": "def outer():\n    count = 0\n    def inner():\n        nonlocal count\n        count = count + 1\n    inner()\n    return count\nprint(outer())",
+    "expected": { "kind": "ok", "text": "1" },
+    "expect": "parity"
+  },
+  {
+    "id": "nonlocal-module-level",
+    "note": "nonlocal with no enclosing function binding is a SyntaxError in CPython",
+    "source": "x = 1\ndef f():\n    nonlocal x\n    x = 2\nf()",
+    "expected": { "kind": "exc", "excType": "SyntaxError" },
+    "expect": "parity"
+  },
+  {
+    "id": "set-union",
+    "note": "the | operator unions two sets into a new set",
+    "source": "a = {1, 2}\nb = {2, 3}\nprint(a | b)",
+    "expected": { "kind": "ok", "text": "{1, 2, 3}" },
+    "expect": "parity"
   }
 ]
