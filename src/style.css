@@ -27,11 +27,12 @@
   --remote: var(--amber);
   --cache: var(--teal);
 
-  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
-  /* Vazirmatn (webfont) + Tahoma give Persian (fa) proper glyph shaping; the
-   * IBM Plex faces cover Latin/code and are tried first for those. */
-  --font-body: 'IBM Plex Sans', 'Segoe UI', 'Vazirmatn', Tahoma, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Cascadia Code', 'Consolas', 'Vazirmatn', Tahoma, monospace;
+  /* Font stacks mirror learn-sql exactly (learn-sql parity): IBM Plex covers
+   * Latin/code, Vazirmatn shapes Persian (fa) glyphs, then system fallbacks.
+   * No serif display face — headings use the same sans as learn-sql. */
+  --font-display: 'IBM Plex Sans', 'Vazirmatn', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans', 'Vazirmatn', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Vazirmatn', ui-monospace, monospace;
   --ui: var(--font-body);
   --mono: var(--font-mono);
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
@@ -266,8 +267,8 @@ body {
   min-height: 36px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: transparent;
+  border-radius: 5px;
+  background: var(--raised);
   color: var(--text);
   font-family: var(--ui);
   font-size: 16px;
@@ -280,8 +281,8 @@ body {
 }
 
 .help-btn:hover {
-  border-color: var(--haze);
-  background: var(--panel-2);
+  border-color: var(--teal);
+  color: var(--teal);
 }
 
 .tb-link {
@@ -427,10 +428,11 @@ button,
 .btn {
   appearance: none;
   border: 1px solid var(--line);
-  background: var(--panel-2);
+  background: var(--raised);
   color: var(--text);
-  border-radius: 8px;
-  padding: 7px 12px;
+  /* learn-sql parity: 5px radius (--radius), 6px 10px padding, raised fill. */
+  border-radius: 5px;
+  padding: 6px 10px;
   font-family: var(--ui);
   font-size: 13px;
   cursor: pointer;
@@ -439,16 +441,17 @@ button,
 }
 
 /* Hover highlight only for *enabled* buttons — a disabled button keeps its
-   (faded) look instead of lighting up under the cursor (learn-sql parity). */
+   (faded) look instead of lighting up under the cursor (learn-sql parity:
+   border + text take the accent instead of a background shift). */
 button:not(:disabled):hover,
 .btn:not(:disabled):hover {
-  border-color: var(--haze);
-  background: #2a3a4a;
+  border-color: var(--teal);
+  color: var(--teal);
 }
 
 button:focus-visible,
 .btn:focus-visible {
-  outline: 2px solid var(--code);
+  outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
 
@@ -460,14 +463,16 @@ button:disabled,
 
 button.primary,
 .btn.primary {
-  background: color-mix(in srgb, var(--dvc) 35%, var(--panel-2));
-  border-color: color-mix(in srgb, var(--dvc) 55%, var(--line));
-  color: var(--text);
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--bg);
+  font-weight: 600;
 }
 
 button.primary:hover,
 .btn.primary:hover {
-  color: #fff;
+  filter: brightness(1.08);
+  color: var(--bg);
 }
 
 button.ghost,
