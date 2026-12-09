@@ -9,14 +9,405 @@
       content="Interactive Python memory model visualizer, sandbox, and challenge levels."
     />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#0B0F12" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Vazirmatn:wght@400;500;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      /* ── Boot splash ──────────────────────────────────────────────
+         Self-contained on purpose: it paints from index.html before
+         the JS bundle and fonts arrive, so there is never a blank
+         flash. Palette mirrors the DESIGN.md tokens (amber owns
+         references, teal owns objects). The app dismisses it
+         (src/boot.ts) once the memory engine is mounted. */
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483000;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background:
+          radial-gradient(900px 520px at 50% 30%, rgba(91, 196, 176, 0.07), transparent 65%),
+          radial-gradient(700px 420px at 80% 85%, rgba(240, 160, 80, 0.05), transparent 60%),
+          repeating-linear-gradient(0deg, rgba(231, 238, 242, 0.025) 0 1px, transparent 1px 44px),
+          repeating-linear-gradient(90deg, rgba(231, 238, 242, 0.025) 0 1px, transparent 1px 44px),
+          #0b0f12;
+        transition:
+          opacity 0.45s ease,
+          visibility 0.45s;
+      }
+      #boot-splash.bs-done {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .bs-term {
+        width: min(540px, 100%);
+        background: #141a1e;
+        border: 1px solid #263138;
+        border-radius: 10px;
+        box-shadow:
+          0 30px 90px rgba(0, 0, 0, 0.6),
+          0 0 140px rgba(91, 196, 176, 0.08);
+        overflow: hidden;
+        animation: bs-rise 0.4s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+      }
+      @keyframes bs-rise {
+        from {
+          opacity: 0;
+          transform: translateY(10px) scale(0.985);
+        }
+      }
+
+      .bs-titlebar {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 10px 14px;
+        background: #1c252a;
+        border-bottom: 1px solid #263138;
+        font-family: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas,
+          monospace;
+      }
+      .bs-dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        opacity: 0.9;
+      }
+      .bs-titlebar-text {
+        margin-inline-start: 8px;
+        font-size: 11.5px;
+        font-weight: 500;
+        color: #8fa0a8;
+        letter-spacing: 0.04em;
+      }
+      .bs-version {
+        margin-inline-start: auto;
+        font-size: 11px;
+        color: #66757d;
+      }
+
+      .bs-screen {
+        padding: 22px 24px 20px;
+        font-family: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas,
+          monospace;
+      }
+
+      .bs-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .bs-logo {
+        width: 38px;
+        height: 38px;
+        flex: none;
+        filter: drop-shadow(0 0 14px rgba(240, 160, 80, 0.3));
+      }
+      .bs-brand-name {
+        display: block;
+        font:
+          600 19px/1.2 'IBM Plex Sans',
+          'Vazirmatn',
+          system-ui,
+          sans-serif;
+        color: #e7eef2;
+      }
+      .bs-tagline {
+        display: block;
+        margin-top: 3px;
+        font:
+          400 11.5px/1.4 'IBM Plex Sans',
+          'Vazirmatn',
+          system-ui,
+          sans-serif;
+        color: #8fa0a8;
+      }
+
+      .bs-log {
+        display: grid;
+        gap: 7px;
+        margin-bottom: 18px;
+      }
+      .bs-line {
+        display: flex;
+        gap: 9px;
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: #e7eef2;
+        opacity: 0;
+        animation: bs-in 0.3s ease forwards;
+      }
+      .bs-line:nth-child(1) {
+        animation-delay: 0.15s;
+      }
+      .bs-line:nth-child(2) {
+        animation-delay: 0.45s;
+      }
+      .bs-line:nth-child(3) {
+        animation-delay: 0.75s;
+      }
+      .bs-line:nth-child(4) {
+        animation-delay: 1.05s;
+      }
+      .bs-line:nth-child(5) {
+        animation-delay: 1.35s;
+      }
+      .bs-line:nth-child(6) {
+        animation-delay: 1.65s;
+      }
+      @keyframes bs-in {
+        from {
+          opacity: 0;
+          transform: translateY(3px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .bs-mark {
+        color: #5bc4b0;
+      }
+      .bs-cmd {
+        color: #8fa0a8;
+      }
+      .bs-cmd .bs-mark {
+        color: #8fa0a8;
+      }
+      .bs-fun {
+        color: #f0a050;
+      }
+
+      .bs-progress {
+        height: 4px;
+        border-radius: 99px;
+        background: #1c252a;
+        overflow: hidden;
+        margin-bottom: 14px;
+      }
+      .bs-progress-fill {
+        position: relative;
+        height: 100%;
+        width: 12%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #f0a050, #5bc4b0);
+        animation: bs-fill 8s cubic-bezier(0.3, 0.5, 0.4, 1) forwards;
+      }
+      .bs-progress-fill::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+        transform: translateX(-100%);
+        animation: bs-shimmer 1.4s ease-in-out infinite;
+      }
+      @keyframes bs-fill {
+        45% {
+          width: 48%;
+        }
+        75% {
+          width: 68%;
+        }
+        100% {
+          width: 82%;
+        }
+      }
+      @keyframes bs-shimmer {
+        to {
+          transform: translateX(100%);
+        }
+      }
+
+      .bs-status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12.5px;
+        color: #8fa0a8;
+      }
+      .bs-prompt {
+        color: #5bc4b0;
+        font-weight: 600;
+      }
+      .bs-cursor {
+        width: 8px;
+        height: 15px;
+        border-radius: 1px;
+        background: #5bc4b0;
+        animation: bs-blink 1.1s infinite;
+      }
+      @keyframes bs-blink {
+        0%,
+        55% {
+          opacity: 1;
+        }
+        56%,
+        100% {
+          opacity: 0;
+        }
+      }
+      .bs-noscript {
+        margin-top: 12px;
+        font-size: 12px;
+        color: #f07070;
+      }
+
+      @media (max-width: 480px) {
+        .bs-screen {
+          padding: 18px 16px 16px;
+        }
+        .bs-line,
+        .bs-status {
+          font-size: 12px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash {
+          transition: none;
+        }
+        .bs-term,
+        .bs-line,
+        .bs-progress-fill,
+        .bs-progress-fill::after,
+        .bs-cursor {
+          animation: none;
+        }
+        .bs-line {
+          opacity: 1;
+        }
+        .bs-progress-fill {
+          width: 45%;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot-splash" role="status">
+      <div class="bs-term">
+        <div class="bs-titlebar" aria-hidden="true">
+          <span class="bs-dot" style="background: #f07070"></span>
+          <span class="bs-dot" style="background: #f0a050"></span>
+          <span class="bs-dot" style="background: #5bc4b0"></span>
+          <span class="bs-titlebar-text">learnpython — boot</span>
+          <span class="bs-version">v0.3.0</span>
+        </div>
+        <div class="bs-screen">
+          <div class="bs-brand">
+            <svg class="bs-logo" viewBox="0 0 64 64" aria-hidden="true">
+              <rect width="64" height="64" rx="14" fill="#1a3247" />
+              <g transform="translate(12 12) scale(1.6667)" fill="#f0a050">
+                <path
+                  d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z"
+                />
+              </g>
+            </svg>
+            <div>
+              <span class="bs-brand-name">LearnPython</span>
+              <span class="bs-tagline" data-bs="tagline">the Python memory model, made visible</span>
+            </div>
+          </div>
+          <div class="bs-log">
+            <span class="bs-line bs-cmd"
+              ><span class="bs-mark">&gt;</span
+              ><span>import learnpython as lp</span></span
+            >
+            <span class="bs-line"
+              ><span class="bs-mark">✓</span
+              ><span data-bs="l2">interpreter ready — memory model online</span></span
+            >
+            <span class="bs-line"
+              ><span class="bs-mark">✓</span
+              ><span data-bs="l3">heap allocated · 0 objects</span></span
+            >
+            <span class="bs-line"
+              ><span class="bs-mark">✓</span
+              ><span data-bs="l4">95 levels across 18 series loaded</span></span
+            >
+            <span class="bs-line bs-cmd"
+              ><span class="bs-mark">&gt;</span
+              ><span data-bs="l5">warming visualizer</span></span
+            >
+            <span class="bs-line bs-fun">&gt;&gt;&gt; print("hello, memory")</span>
+          </div>
+          <div class="bs-progress" aria-hidden="true"><div class="bs-progress-fill"></div></div>
+          <div class="bs-status">
+            <span class="bs-prompt" aria-hidden="true">$</span>
+            <span data-bs="status">opening sandbox…</span>
+            <span class="bs-cursor" aria-hidden="true"></span>
+          </div>
+          <noscript>
+            <div class="bs-noscript" data-bs="noscript">
+              learn-python needs JavaScript — please enable it and reload.
+            </div>
+          </noscript>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Localize the boot splash before first paint. The saved choice in
+      // localStorage wins; otherwise fall back to the browser language
+      // (mirrors src/i18n detectLocale). Also stamps the splash start time
+      // so boot.ts can enforce a minimum visible time.
+      (function () {
+        window.__bsT0 = Date.now();
+        var D = {
+          fa: {
+            tagline: 'مدل حافظه پایتون، قابل‌دیدن',
+            l2: 'مفسر آماده است — مدل حافظه آنلاین',
+            l3: 'هیپ تخصیص یافت · ۰ شیء',
+            l4: '۹۵ سطح در ۱۸ سری بارگذاری شد',
+            l5: 'گرم‌کردن تصویرساز',
+            status: 'باز کردن سندباکس…',
+            noscript: 'learn-python به جاوااسکریپت نیاز دارد — لطفاً فعالش کنید و صفحه را بازبارگذاری کنید.',
+          },
+          en: {
+            tagline: 'the Python memory model, made visible',
+            l2: 'interpreter ready — memory model online',
+            l3: 'heap allocated · 0 objects',
+            l4: '95 levels across 18 series loaded',
+            l5: 'warming visualizer',
+            status: 'opening sandbox…',
+            noscript: 'learn-python needs JavaScript — please enable it and reload.',
+          },
+          de: {
+            tagline: 'Das Python-Speichermodell, sichtbar gemacht',
+            l2: 'Interpreter bereit — Speichermodell online',
+            l3: 'Heap zugewiesen · 0 Objekte',
+            l4: '95 Level über 18 Serien geladen',
+            l5: 'Visualisierung wird vorgewärmt',
+            status: 'Sandbox wird geöffnet…',
+            noscript: 'learn-python benötigt JavaScript — bitte aktivieren und neu laden.',
+          },
+        };
+        var lang = null;
+        try {
+          var s = localStorage.getItem('learnpython-locale');
+          if (s === 'fa' || s === 'en' || s === 'de') lang = s;
+        } catch (e) {
+          // localStorage blocked — fall through to navigator.
+        }
+        if (!lang) {
+          var nav = (navigator.language || '').toLowerCase();
+          if (nav.indexOf('de') === 0) lang = 'de';
+          else if (nav.indexOf('fa') === 0 || nav.indexOf('pe') === 0) lang = 'fa';
+          else lang = 'en';
+        }
+        var d = D[lang];
+        var els = document.querySelectorAll('[data-bs]');
+        for (var i = 0; i < els.length; i++) {
+          var k = els[i].getAttribute('data-bs');
+          if (d[k] != null) els[i].textContent = d[k];
+        }
+      })();
+    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
