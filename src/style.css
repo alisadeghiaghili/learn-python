@@ -438,8 +438,10 @@ button,
   transition: border-color 160ms var(--ease), color 160ms var(--ease), background 160ms var(--ease);
 }
 
-button:hover,
-.btn:hover {
+/* Hover highlight only for *enabled* buttons — a disabled button keeps its
+   (faded) look instead of lighting up under the cursor (learn-sql parity). */
+button:not(:disabled):hover,
+.btn:not(:disabled):hover {
   border-color: var(--haze);
   background: #2a3a4a;
 }
@@ -471,6 +473,23 @@ button.primary:hover,
 button.ghost,
 .btn.ghost {
   background: transparent;
+}
+
+/* The Sandbox button glows coral while the user is in sandbox mode, so the
+   current mode is unmistakable at a glance (learn-sql parity). */
+button.ghost.is-active {
+  background: color-mix(in srgb, var(--coral) 22%, transparent);
+  border-color: var(--coral);
+  color: #ff9d9d;
+  font-weight: 700;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--coral) 55%, transparent);
+}
+
+/* The Sandbox button is disabled while already in sandbox mode, but it must
+   stay fully lit as the "you are here" indicator instead of fading like the
+   other disabled buttons (Lesson / Hint / Solution). */
+button.ghost.is-active:disabled {
+  opacity: 1;
 }
 
 .btn-sm {
@@ -934,6 +953,13 @@ button.ghost,
   font-size: 13px;
   margin-bottom: 12px;
   line-height: 1.5;
+}
+
+/* The sandbox empty-state lead sentence uses the same coral as the active
+   Sandbox button so it grabs attention (learn-sql parity). */
+.dock .objective.sandbox-lead {
+  color: var(--coral);
+  font-weight: 600;
 }
 
 .dock .objective code {

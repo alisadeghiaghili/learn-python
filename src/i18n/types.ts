@@ -54,6 +54,8 @@ export interface UiCopy {
   coffeebedeTitle: string;
   titleLine: (idx: number, name: string) => string;
   sandboxTitle: string;
+  /** Tooltip on level-only actions that are unavailable in the sandbox. */
+  sandboxNoGoal: string;
 
   // —— terminal meta
   sandboxWelcome: string;
@@ -66,6 +68,15 @@ export interface UiCopy {
   dockStartHereItems: string[];
   dockNoActiveLevel: string;
   dockNoActiveLevelDetail: string;
+  /** Coral lead sentence explaining the sandbox (free play, no goal). */
+  sandboxGoalMsg: string;
+  /** Heading above the sandbox workspace guide. */
+  sandboxGuideTitle: string;
+  /** Workspace-guide entries, one per region the learner interacts with. */
+  sandboxAreaConsole: string;
+  sandboxAreaBoard: string;
+  sandboxAreaEditor: string;
+  sandboxAreaDock: string;
   nextTitle: string;
   allChecksPassed: string;
   tryLabel: string;
@@ -81,6 +92,8 @@ export interface UiCopy {
   unknownLevel: (id: string) => string;
   guideRight: string;
   hintsLevelsOnly: string;
+  /** Shown when `solution` is typed in the sandbox (there is nothing to solve). */
+  solutionLevelsOnly: string;
   metaSolution: (s: string) => string;
   nothingToUndo: string;
   undid: string;

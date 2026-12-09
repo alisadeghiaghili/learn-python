@@ -30,6 +30,7 @@ export const en: Catalog = {
     coffeebedeTitle: 'Coffee Bede',
     titleLine: (idx, name) => `Level ${idx} · ${name}`,
     sandboxTitle: 'Sandbox',
+    sandboxNoGoal: 'Not available in the sandbox',
 
     sandboxWelcome: 'learnpython sandbox. Type Python statements, or `help`.',
     levelMeta: (name) => `Level: ${name}`,
@@ -45,6 +46,14 @@ export const en: Catalog = {
     ],
     dockNoActiveLevel: 'No active level',
     dockNoActiveLevelDetail: 'Pick a level from the menu to start checking goals.',
+    sandboxGoalMsg:
+      'The sandbox is a free playground: run any Python you like to experiment and build intuition. There is no goal here — it is purely for practice. To learn step by step, pick a challenge from Levels.',
+    sandboxGuideTitle: 'Your workspace',
+    sandboxAreaConsole: 'Console — type Python here and press Enter to run it; Tab completes words.',
+    sandboxAreaBoard:
+      'Board — the Memory / RAM / Plot tabs draw your program live: names, objects, and the references between them.',
+    sandboxAreaEditor: 'Script — the optional multi-line editor; open it with the Script button or the `script` command.',
+    sandboxAreaDock: 'Guide — this panel: examples to try, and the coach once you pick a level.',
     nextTitle: 'Next',
     allChecksPassed: 'All checks passed.',
     tryLabel: 'try',
@@ -59,6 +68,7 @@ export const en: Catalog = {
     unknownLevel: (id) => `Unknown level: ${id}`,
     guideRight: 'The live guide is on the right.',
     hintsLevelsOnly: 'Hints are available in levels mode.',
+    solutionLevelsOnly: 'Solutions are available in levels.',
     metaSolution: (s) => `Solution:\n${s}`,
     nothingToUndo: 'Nothing to undo.',
     undid: 'Undid last statement.',

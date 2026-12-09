@@ -34,6 +34,7 @@ export const fa: Catalog = {
     coffeebedeTitle: 'کافی‌بده',
     titleLine: (idx, name) => `مرحله ${idx} · ${name}`,
     sandboxTitle: 'ساندباکس',
+    sandboxNoGoal: 'در ساندباکس موجود نیست',
 
     sandboxWelcome: 'ساندباکس learnpython. عبارات Python بنویسید یا `help` را بزنید.',
     levelMeta: (name) => `مرحله: ${name}`,
@@ -49,6 +50,14 @@ export const fa: Catalog = {
     ],
     dockNoActiveLevel: 'مرحله‌ای فعال نیست',
     dockNoActiveLevelDetail: 'برای شروع بررسی اهداف، یک مرحله از منو انتخاب کنید.',
+    sandboxGoalMsg:
+      'ساندباکس یک فضای آزاد برای تمرین است: هر کد پایتونی که دوست دارید را اجرا کنید تا آزمایش کنید و شهود خود را بسازید. اینجا هیچ هدفی وجود ندارد — این فضا فقط برای تمرین و کاوش است. برای یادگیری گام‌به‌گام، از بخش «مراحل» یک چالش انتخاب کنید.',
+    sandboxGuideTitle: 'فضای کاری شما',
+    sandboxAreaConsole: 'کنسول — اینجا پایتون می‌نویسید و با Enter اجرا می‌کنید؛ Tab کلمه‌ها را کامل می‌کند.',
+    sandboxAreaBoard:
+      'تخته — زبانه‌های Memory / RAM / Plot برنامه‌تان را زنده رسم می‌کنند: نام‌ها، شیء‌ها و ارجاعات بین آن‌ها.',
+    sandboxAreaEditor: 'اسکریپت — ویرایشگر چندخطی اختیاری؛ با دکمه‌ی Script یا دستور `script` باز می‌شود.',
+    sandboxAreaDock: 'راهنما — این پنل: نمونه‌هایی برای امتحان، و مربی وقتی یک مرحله را انتخاب می‌کنید.',
     nextTitle: 'بعدی',
     allChecksPassed: 'همه‌ی بررسی‌ها پاس شدند.',
     tryLabel: 'تلاش کن',
@@ -63,6 +72,7 @@ export const fa: Catalog = {
     unknownLevel: (id) => `مرحله‌ی نامشخص: ${id}`,
     guideRight: 'راهنمای زنده همیشه در کنارتان است.',
     hintsLevelsOnly: 'راهنمایی‌ها فقط در حالت مراحل در دسترس است.',
+    solutionLevelsOnly: 'راه‌حل‌ها فقط در مراحل در دسترس‌اند.',
     metaSolution: (s) => `راه‌حل:\n${s}`,
     nothingToUndo: 'چیزی برای واگرد نیست.',
     undid: 'آخرین عبارت واگرد شد.',

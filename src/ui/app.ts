@@ -27,6 +27,8 @@ const COFFEE_URL = 'https://www.buymeacoffee.com/alisadeghil';
 const COFFEE_BEDE_URL = 'https://www.coffeebede.com/alisadeghiaghili';
 const PROGRESS_KEY = 'learn-python-progress-v1';
 const DRAFTS_KEY = 'learn-python-script-drafts-v1';
+/** Drafts are keyed by level id; the sandbox uses this fixed key (#60). */
+const SANDBOX_DRAFT_KEY = 'sandbox';
 
 /** Progressive board disclosure: the RAM tab appears with the memory-model
  *  series, the Plot tab with the plotting series (sandbox always shows all). */
@@ -192,6 +194,9 @@ export class App {
         this.closeSupport();
       }
     });
+    // Persist the in-progress script draft when the tab is closed or reloaded
+    // (#60), so a reload never loses what the learner typed.
+    window.addEventListener('pagehide', () => this.saveCurrentDraft());
     this.mount();
     this.init();
     this.openWelcome(); // greet the learner every time the app opens
@@ -317,6 +322,42 @@ export class App {
     this.wireToolbar();
     this.updateTitle();
     this.renderDock();
+    this.updateModeButtons();
+  }
+
+  /**
+   * Sync the toolbar to the current mode (learn-sql sandbox parity): the
+   * Sandbox button lights up — and is disabled — while in the sandbox, and the
+   * level-only actions (Lesson / Hint / Solution) are disabled with a
+   * "not available in the sandbox" hint.
+   */
+  private updateModeButtons(): void {
+    const inSandbox = this.level === null;
+    const sandboxBtn = this.root.querySelector<HTMLButtonElement>('[data-action="sandbox"]');
+    if (sandboxBtn) {
+      sandboxBtn.classList.toggle('is-active', inSandbox);
+      sandboxBtn.disabled = inSandbox;
+    }
+    for (const action of ['lesson', 'hint', 'solution'] as const) {
+      const btn = this.root.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
+      if (!btn) continue;
+      btn.disabled = inSandbox;
+      if (inSandbox) {
+        btn.title = ui().sandboxNoGoal;
+      } else if (action === 'lesson') {
+        btn.title = ui().lessonTitle;
+      } else {
+        btn.removeAttribute('title');
+      }
+    }
+  }
+
+  /** Persist the current script draft (the active level's, or the sandbox's) so
+   *  it is restored on return and survives a reload (#60). */
+  private saveCurrentDraft(): void {
+    const key = this.level ? this.level.id : SANDBOX_DRAFT_KEY;
+    this.drafts[key] = this.editor.getValue();
+    saveDrafts(this.drafts);
   }
 
   private wireToolbar(): void {
@@ -458,8 +499,8 @@ export class App {
     const raw = getLevel(id);
     if (!raw) return;
     this.variant = null;
-    // Stash the editor draft for the level being left before switching.
-    if (this.level) this.drafts[this.level.id] = this.editor.getValue();
+    // Stash the editor draft for the context being left before switching.
+    this.saveCurrentDraft();
     this.enterLevelCore(localizeLevel(raw), id, opts);
   }
 
@@ -473,7 +514,7 @@ export class App {
     const parent = getLevel(parentId);
     const variant = parent?.variants?.find((v) => v.id === variantId);
     if (!parent || !variant) return false;
-    if (this.level) this.drafts[this.level.id] = this.editor.getValue();
+    this.saveCurrentDraft();
     const teaching = localizeLevel(parent);
     const pseudo: Level = {
       id: `${parent.id}::${variant.id}`,
@@ -543,6 +584,7 @@ export class App {
     this.renderBoards();
     this.refreshDock();
     this.updateTitle();
+    this.updateModeButtons();
     // Restore this level's own script draft (or start blank), so the previous
     // level's code never leaks into the new one (issues #36 / #40).
     this.editor.setValue(this.drafts[level.id] ?? '');
@@ -579,7 +621,7 @@ export class App {
   }
 
   enterSandbox(): void {
-    if (this.level) this.drafts[this.level.id] = this.editor.getValue();
+    this.saveCurrentDraft();
     this.level = null;
     this.variant = null;
     this.showHint = false;
@@ -609,7 +651,9 @@ export class App {
     this.renderBoards();
     this.renderDock();
     this.updateTitle();
-    this.editor.setValue(''); // the sandbox has no per-level draft
+    this.updateModeButtons();
+    // Restore the sandbox's own script draft (#60); first visit starts blank.
+    this.editor.setValue(this.drafts[SANDBOX_DRAFT_KEY] ?? '');
   }
 
   private updateTitle(): void {
@@ -675,12 +719,9 @@ export class App {
       state: this.session.clone(),
       statementsUsed: this.statementsUsed,
     });
-    // Keep this level's script draft in sync with what was just run, so leaving
-    // and returning to the level restores the learner's own code.
-    if (this.level && this.editor.isOpen()) {
-      this.drafts[this.level.id] = this.editor.getValue();
-      saveDrafts(this.drafts);
-    }
+    // Keep the current script draft (level or sandbox) in sync with what was
+    // just run, so leaving and returning restores the learner's own code (#60).
+    this.saveCurrentDraft();
 
     // Predict series: capture the learner's guess BEFORE the run, then compare
     // it with what actually printed — the guess is the exercise, the run is
@@ -857,13 +898,22 @@ export class App {
   private renderDock(checkResults?: DockCheck[]): void {
     const u = ui();
     if (!this.level) {
-      const items = u.dockStartHereItems.map((it) => `<li>${renderMarkdown(it)}</li>`).join('');
+      // Sandbox empty state (learn-sql parity): a coral lead sentence explaining
+      // free play, then a workspace guide to each region, then starter examples.
+      const startItems = u.dockStartHereItems.map((it) => `<li>${renderMarkdown(it)}</li>`).join('');
+      const areas = [u.sandboxAreaConsole, u.sandboxAreaBoard, u.sandboxAreaEditor, u.sandboxAreaDock]
+        .map((a) => `<li>${renderMarkdown(a)}</li>`)
+        .join('');
       this.dockEl.innerHTML = `
         <h2>${escapeHtml(u.dockSandboxTitle)}</h2>
-        <p class="objective">${escapeHtml(u.dockSandboxObjective)}</p>
+        <p class="objective sandbox-lead">${escapeHtml(u.sandboxGoalMsg)}</p>
+        <div class="learning-box">
+          <div class="next-title">${escapeHtml(u.sandboxGuideTitle)}</div>
+          <ul>${areas}</ul>
+        </div>
         <div class="learning-box">
           <div class="next-title">${escapeHtml(u.dockStartHere)}</div>
-          <ul>${items}</ul>
+          <ul>${startItems}</ul>
         </div>
         <ul class="goal-list">
           <li class="met"><div class="g-label">${escapeHtml(u.dockNoActiveLevel)}</div><div class="g-detail">${escapeHtml(u.dockNoActiveLevelDetail)}</div></li>
@@ -1088,7 +1138,11 @@ export class App {
   }
 
   private showSolution(): void {
-    if (!this.level) return;
+    if (!this.level) {
+      // The sandbox has no solution to show (learn-sql parity).
+      this.terminal.push('meta', ui().solutionLevelsOnly);
+      return;
+    }
     this.terminal.push('meta', ui().metaSolution(this.level.solution ?? ''));
   }
 
