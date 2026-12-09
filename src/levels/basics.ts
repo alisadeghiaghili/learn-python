@@ -88,6 +88,23 @@ The first line gives \`age\` the value 10. The second line gives it 11. Now \`ag
         fieldNotes: ['Counters work this way: `n = 0` then `n = n + 1` over and over', 'The value is replaced, not “edited in place”'],
       },
       {
+        id: 'your-name',
+        eli: 'eli5',
+        name: 'A word in a box',
+        brief: 'Save the word `hi` (with quotes, so Python knows it’s text) in `greeting`.',
+        hint: "greeting = 'hi'",
+        start: '',
+        command: 1,
+        difficulty: 1,
+        goal: { type: 'vars', vars: { greeting: { type: 'str', repr: "'hi'" } } },
+        solution: "greeting = 'hi'",
+        lesson: `Words, unlike numbers, must be written in quotes. That makes them a **string** — a piece of text Python can carry around like a value.
+
+\`greeting = 'hi'\` saves the text \`hi\`. You can then print it, combine it with other text, or pass it to functions. Watch the canvas: the string gets its own box, and \`greeting\` points at it.`,
+        learning: ['Strings are text wrapped in quotes', 'A name can point at a string, just like a number'],
+        fieldNotes: ['Quotes can be single or double — both make the same string', 'Strings are one of the most-used values in all of Python'],
+      },
+      {
         id: 'do-math',
         eli: 'eli10',
         name: 'Do some math',
@@ -122,23 +139,6 @@ The first line gives \`age\` the value 10. The second line gives it 11. Now \`ag
 This “add a little each time” pattern is how counters, totals, and progress get built.`,
         learning: ['`x = x + 3` reads the old value before writing the new one', 'This self-update pattern is the heart of counting'],
         fieldNotes: ['`x += 3` is a shorthand that means exactly `x = x + 3`', 'You’ll see this in every loop in the next series'],
-      },
-      {
-        id: 'your-name',
-        eli: 'eli5',
-        name: 'A word in a box',
-        brief: 'Save the word `hi` (with quotes, so Python knows it’s text) in `greeting`.',
-        hint: "greeting = 'hi'",
-        start: '',
-        command: 1,
-        difficulty: 1,
-        goal: { type: 'vars', vars: { greeting: { type: 'str', repr: "'hi'" } } },
-        solution: "greeting = 'hi'",
-        lesson: `Words, unlike numbers, must be written in quotes. That makes them a **string** — a piece of text Python can carry around like a value.
-
-\`greeting = 'hi'\` saves the text \`hi\`. You can then print it, combine it with other text, or pass it to functions. Watch the canvas: the string gets its own box, and \`greeting\` points at it.`,
-        learning: ['Strings are text wrapped in quotes', 'A name can point at a string, just like a number'],
-        fieldNotes: ['Quotes can be single or double — both make the same string', 'Strings are one of the most-used values in all of Python'],
       },
       {
         id: 'combine-words',

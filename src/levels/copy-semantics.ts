@@ -9,6 +9,7 @@ export const series: Sequence[] = [
   {
     id: 'copy-semantics',
     title: 'Copy Semantics',
+    predict: true,
     levels: [
       {
         id: 'shallow-copy-dict',
@@ -24,6 +25,23 @@ export const series: Sequence[] = [
           predicates: [preds.notAliased('a', 'b'), preds.sharesChild('a', 'b')],
         },
         solution: 'b = a.copy()',
+        variants: [
+          {
+            id: 'shared-inner-again',
+            eli: 'eli10',
+            name: 'Shallow copy (again)',
+            brief: 'Same idea, new data: shallow-copy `a = {"k": [7, 8]}` so `b` is a *new* dict that still points at the **same** inner list.',
+            hint: 'b = a.copy()',
+            start: "a = {'k': [7, 8]}",
+            command: 1,
+            difficulty: 2,
+            goal: {
+              type: 'predicates',
+              predicates: [preds.notAliased('a', 'b'), preds.sharesChild('a', 'b')],
+            },
+            solution: 'b = a.copy()',
+          },
+        ],
         lesson: `A *shallow* copy makes a **new outer container** but reuses the containers *inside* it. \`a.copy()\` builds a fresh dict \`b\`, yet both \`a['k']\` and \`b['k']\` point at the **very same** inner list.
 
 Watch the canvas: two dicts, one shared list box in the middle with two amber edges into it. That shared child is the whole idea of "shallow" — the surface is copied, the interior is shared.`,

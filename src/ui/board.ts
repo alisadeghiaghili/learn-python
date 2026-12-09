@@ -388,6 +388,10 @@ export class BoardView {
   private btnLast!: HTMLButtonElement;
   private currentTab: BoardTab = 'memory';
   private plots: PlotSpec[] = [];
+  /** Progressive disclosure: a board stays hidden until the curriculum reaches
+   *  it (App calls setUnlocked). Memory is always on. */
+  private unlockedRam = true;
+  private unlockedPlot = true;
   private onTabChange?: (tab: BoardTab) => void;
   /** Called with the frame index (0..trace.length-1) when the user scrubs. */
   private onStep?: (index: number) => void;
@@ -428,13 +432,27 @@ export class BoardView {
   }
 
   /**
+   * Progressive disclosure (eli5 cognitive load): hide the RAM / Plot tabs
+   * until the curriculum reaches them. If the active tab becomes locked, the
+   * board falls back to Memory.
+   */
+  setUnlocked(ram: boolean, plot: boolean): void {
+    if (ram === this.unlockedRam && plot === this.unlockedPlot) return;
+    this.unlockedRam = ram;
+    this.unlockedPlot = plot;
+    if (!ram && this.currentTab === 'ram') this.currentTab = 'memory';
+    if (!plot && this.currentTab === 'plot') this.currentTab = 'memory';
+    this.render();
+  }
+
+  /**
    * Update the plot collection. When a new plot appears the board auto-switches
-   * to the Plot tab (learn-r parity).
+   * to the Plot tab (learn-r parity) — unless the Plot tab is still locked.
    */
   setPlots(plots: PlotSpec[]): void {
     const hadPlot = this.plots.length > 0;
     this.plots = plots;
-    const switching = plots.length > 0 && !hadPlot && this.currentTab !== 'plot';
+    const switching = plots.length > 0 && !hadPlot && this.currentTab !== 'plot' && this.unlockedPlot;
     if (switching) {
       this.currentTab = 'plot';
     }
@@ -508,11 +526,11 @@ export class BoardView {
             <span>Memory</span>
             <span class="tab-badge">stack · heap</span>
           </button>
-          <button type="button" class="board-tab${this.currentTab === 'plot' ? ' is-active' : ''}" data-tab="plot" role="tab" aria-selected="${this.currentTab === 'plot'}">
+          <button type="button" class="board-tab${this.currentTab === 'plot' ? ' is-active' : ''}${this.unlockedPlot ? '' : ' hidden'}" data-tab="plot" role="tab" aria-selected="${this.currentTab === 'plot'}">
             <span>Plot</span>
             ${hasPlot ? '<span class="tab-badge ok">●</span>' : ''}
           </button>
-          <button type="button" class="board-tab${this.currentTab === 'ram' ? ' is-active' : ''}" data-tab="ram" role="tab" aria-selected="${this.currentTab === 'ram'}">
+          <button type="button" class="board-tab${this.currentTab === 'ram' ? ' is-active' : ''}${this.unlockedRam ? '' : ' hidden'}" data-tab="ram" role="tab" aria-selected="${this.currentTab === 'ram'}">
             <span>RAM</span>
             <span class="tab-badge">addr · ref</span>
           </button>

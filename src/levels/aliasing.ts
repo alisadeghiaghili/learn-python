@@ -9,6 +9,7 @@ export const series: Sequence[] = [
   {
     id: 'aliasing',
     title: 'Aliasing & Copy',
+    predict: true,
     levels: [
       {
         id: 'two-names-one-list',
@@ -21,6 +22,20 @@ export const series: Sequence[] = [
         difficulty: 2,
         goal: { type: 'predicates', predicates: [preds.sharedMutation('a', 'b', '[1, 2]')] },
         solution: 'a = [1]\nb = a\na.append(2)',
+        variants: [
+          {
+            id: 'grown-shared',
+            eli: 'eli10',
+            name: 'Two names, one list (again)',
+            brief: 'Same idea, new data: create `a = [10]` and `b = a`, then append 20 through `a`. `b` must see `[10, 20]`.',
+            hint: 'b = a copies the reference, not the list.',
+            start: '',
+            command: 3,
+            difficulty: 2,
+            goal: { type: 'predicates', predicates: [preds.sharedMutation('a', 'b', '[10, 20]')] },
+            solution: 'a = [10]\nb = a\na.append(20)',
+          },
+        ],
         lesson: `This is the classic Python gotcha. \`b = a\` does **not** copy the list — it binds \`b\` to the *same* object \`a\` points at. Two amber edges now reach one teal box.
 
 When you call \`a.append(2)\`, you mutate the shared object, so \`b\` sees \`[1, 2]\` too. Aliasing is the single most common source of surprising mutations.`,
@@ -61,6 +76,23 @@ Now \`a\` and \`b\` point at two different heap boxes. Mutating one no longer af
           predicates: [preds.notAliased('a', 'b'), preds.hasRepr('a', '[9]'), preds.hasRepr('b', '[1]')],
         },
         solution: 'a = [1]\nb = a\na = [9]',
+        variants: [
+          {
+            id: 'names-split',
+            eli: 'eli15',
+            name: 'Rebind vs mutate (again)',
+            brief: 'Same idea, new data: start with `a = [4]` and `b = a`. Rebind `a` to a new list `[8]`; `b` must keep `[4]`.',
+            hint: 'a = [8] rebinds the name; it does not edit the shared object.',
+            start: '',
+            command: 3,
+            difficulty: 3,
+            goal: {
+              type: 'predicates',
+              predicates: [preds.notAliased('a', 'b'), preds.hasRepr('a', '[8]'), preds.hasRepr('b', '[4]')],
+            },
+            solution: 'a = [4]\nb = a\na = [8]',
+          },
+        ],
         lesson: `There are two very different things you can do: **mutate** the object, or **rebind** the name.
 
 Here \`a = [9]\` rebinds \`a\` to a *new* list. The old \`[1]\` is untouched, and \`b\` — which still references it — keeps pointing at \`[1]\`. The two names have split apart. Mutation edits in place; rebinding just moves a label.`,

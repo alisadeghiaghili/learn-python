@@ -4,6 +4,8 @@ export const deG5: LevelGroup = {
   seriesTitles: {
     asyncio: 'Asyncio: Coroutinen, Tasks und der Event-Loop',
     threading: 'Threading: Threads, gemeinsamer Zustand und das Data Race',
+    'fn-gotchas': 'Fallen bei Funktionen',
+    programs: 'Echte Programme',
   },
   deepLessons: {
     asyncio: `## Beginner
@@ -561,6 +563,32 @@ Wo es sich auszahlt und wo dieses Modell endet.
       lesson: `Der Capstone: **Gegenseitiger Ausschluss als Reihenfolge**. \`ta\` (\`hold\`) nimmt die Lock zuerst, druckt "A holds" und gibt sie frei. \`tb\` (\`wait_then\`) versucht, sie zu nehmen, aber die Lock ist **gehalten** — also blockiert es, suspendiert auf dem \`acquire()\`, ohne voranzukommen. Wenn \`ta\` die Lock freigibt, wird \`tb\` erneut versucht, nimmt sie und druckt *dann* "B proceeds". Schau auf die Memory-Canvas: Während \`tb\` blockiert, liest sein Thread-Box **blocked** (coral) und das Lock-Box liest **HELD** (gehalten) von \`ta\`. Der Output — "A holds" dann "B proceeds" — ist der Beweis, dass die Lock zwei unabhängige Threads auf gemeinsamem Zustand *geordnet* hat. Das ist genau das, was eine Lock dir bringt: nicht nur Korrektheit, sondern eine **deterministische Reihenfolge** über einen kritischen Abschnitt.`,
       learning: ['acquire() auf einer gehaltenen Lock blockiert den Aufrufer (status → blocked), bis release', 'Gegenseitiger Ausschluss gibt dir eine Reihenfolge, nicht nur Sicherheit — B kann nur nach A’s Freigabe laufen', 'Ein blockierter Thread ist ein sichtbarer Zustand, kein Rätsel — die Canvas zeigt ihn'],
       fieldNotes: ['So verhält sich jeder durch eine Mutex geschützte kritische Abschnitt — die Ausgabereihenfolge ist der Vertrag', 'Deadlock ist der Fehlzustand von Locks: Wenn A auf eine Lock wartete, die B hielt, und B auf eine Lock wartete, die A hielt, würde keiner je freigeben'],
+    },
+    'prog-grade-report': {
+      name: 'Notenbericht-Programm',
+      brief: 'Dein erstes echtes Programm. Schreibe eine `mean`-Funktion, die über ein Dict mit Noten looppst und den Durchschnitt zurückgibt, rufe sie auf und drucke die Berichtszeile. Tipp: Öffne den Script-Editor mit `script` — das ist ein Programm, kein Einzeiler.',
+      lesson: `Das ist die Form echten Codes: **Daten** (das \`scores\`-Dict), eine **Funktion, die sie transformiert** (\`mean\` loopt über die Schlüssel, liest jeden Wert mit \`d[name]\`, summiert auf und gibt eine Zahl zurück), und eine **Berichtszeile**, die das Ergebnis druckt.
+
+Beachte, was die Funktion *nicht* tut: Sie fasst das Dict nie an, sie liest es nur. Eine Funktion, die Daten transformiert, ohne sie zu mutieren, ist die sicherste Art — du kannst sie zweimal, an zwei Stellen, ohne Überraschungen aufrufen. Die Schleife darin ist dieselbe \`for\`, die du den ganzen Kurs genutzt hast, jetzt mit Akkumulation: \`total = total + d[name]\` liest das alte Total, addiert eine Note und schreibt es zurück.
+
+Führe es im Script-Editor (\`script\`) aus, damit du das ganze Programm auf einmal siehst — so werden Programme tatsächlich geschrieben und gelesen.`,
+      learning: ['Ein Programm kombiniert Daten, eine transformierende Funktion und einen Bericht', 'Eine Funktion kann über ein Dict loopen und ein Ergebnis akkumulieren'],
+      fieldNotes: ['Echter Code liest Daten → transformiert sie → berichtet; dieses Level ist diese Form', 'In einer Schleife akkumulieren (`total = total + x`) ist älter als sum() und funktioniert überall'],
+    },
+    'prog-sales-report': {
+      name: 'Täglicher Verkaufsbericht',
+      brief: 'Das Finale-Programm — alles auf einmal: ein Verkaufs-Dict in parallele `days`/`vals`-Listen loopen, `chart = vals` als Alias binden, den Peak berechnen, zwei Berichtszeilen drucken und das Ergebnis mit `scatter` zeichnen. Schreibe es im Script-Editor.',
+      lesson: `Fünf Ideen, ein Programm:
+
+1. **Ein Dict in Listen loopen.** \`for day in sales\` läuft durch die Schlüssel; \`vals.append(sales[day])\` sammelt jeden Wert. Die zwei Listen bleiben positionsgleich — \`days[i]\` ist der Tag von \`vals[i]\`.
+2. **Alias absichtlich.** \`chart = vals\` kopiert *nicht*: Der Plot-Tab liest dasselbe Listen-Objekt. Das ist die Identitätslektion, jetzt als Designentscheidung — ein Objekt, zwei Konsumenten.
+3. **Ein berechneter Stats.** \`max(vals)\` faltet die Liste auf ihren Peak zusammen; ihn an \`peak\` zu binden, benennt das Ergebnis.
+4. **Ein Bericht.** Zwei \`print\`-Zeilen — die Ausgabe des Programms ist sein *Grund für die Existenz*.
+5. **Daten werden ein Chart.** \`scatter(days, vals)\` zeichnet dieselben Objekte, die die Canvas zeigt.
+
+Das ist der ganze Kurs in einem Skript: Namen, Container, Mutation, Aliasing, Funktionen und der Plot — kombiniert so, wie echter Reporting-Code kombiniert wird.`,
+      learning: ['Parallele Listen bleiben positionsgleich', 'Ein Bericht-Programm: sammeln → aliasen → berechnen → drucken → plotten'],
+      fieldNotes: ['Echte Pipelines sehen so aus: Rohdaten → ausgerichtete Serien → Stats → Chart', 'Wenn `chart` sich nicht mit `vals` ändern soll, füge `chart = vals.copy()` ein'],
     },
   },
 };

@@ -79,6 +79,23 @@ test('every level has a solution that meets the goal within command', () => {
   }
 });
 
+test('every review variant solves its goal within command', () => {
+  let count = 0;
+  for (const level of allLevels()) {
+    for (const v of level.variants ?? []) {
+      count++;
+      const source = v.start.trim() ? v.start + '\n' + v.solution : v.solution;
+      const state = runFresh(source);
+      const result = checkGoal(v.goal, snapshot(state), state);
+      expect(result.ok, `${level.id}/${v.id}: ${result.message}`).toBe(true);
+      const used = countStatements(v.solution);
+      expect(used, `${level.id}/${v.id} budget too tight (used ${used}, command ${v.command})`).toBeLessThanOrEqual(v.command + 2);
+    }
+  }
+  // The review system needs a real catalog to serve; guard against it emptying out.
+  expect(count, 'no review variants found').toBeGreaterThanOrEqual(5);
+});
+
 test('plot levels actually produce a plot when solved', () => {
   const plotLevels = allLevels().filter((l) => l.goal.type === 'plot');
   expect(plotLevels.length, 'no plot-goal levels found').toBeGreaterThanOrEqual(1);

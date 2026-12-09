@@ -442,6 +442,29 @@ export interface Level {
   learning?: string[];
   /** "In production" field notes. */
   fieldNotes?: string[];
+  /**
+   * Review variants: extra problems on the SAME concept with different data,
+   * unlocked through the `review` meta-command once the parent level is
+   * solved. They reuse the parent's lesson/teaching; only the task data and
+   * goal differ. English-only copy for now (the structural fields stay in the
+   * series file; display copy overlays do not cover variants).
+   */
+  variants?: LevelVariant[];
+}
+
+/** A review variant of a level: same concept, new data. */
+export interface LevelVariant {
+  /** Unique within its parent level; the review key is `<parent.id>/<id>`. */
+  id: string;
+  eli: EliBand;
+  name: string;
+  brief: string;
+  hint: string;
+  start: string;
+  command: number;
+  difficulty: number;
+  goal: GoalSpec;
+  solution: string;
 }
 
 export interface Sequence {
@@ -453,4 +476,11 @@ export interface Sequence {
    * professional coverage for the series. Rendered in the lesson panel.
    */
   deepLesson?: string;
+  /**
+   * When true, every level in the series shows the "predict the output"
+   * exercise: the learner writes what the run will print before running it,
+   * and the app compares the prediction with the actual output. Meant for the
+   * memory-model series, where the object graph makes the outcome predictable.
+   */
+  predict?: boolean;
 }

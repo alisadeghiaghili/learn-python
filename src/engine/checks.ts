@@ -387,6 +387,17 @@ export const preds = {
   },
 
   /**
+   * The run printed a line containing `text`. Used by the program-shaped
+   * levels, where the goal is a multi-statement report rather than a snapshot.
+   */
+  hasPrinted(text: string) {
+    return (_snapshot: Snapshot, runtime: MemoryState): boolean | string => {
+      if (runtime.stdout.some((l) => l.includes(text))) return true;
+      return `Print a line containing: ${text}`;
+    };
+  },
+
+  /**
    * Two names are different objects that still share at least one nested
    * container (a shallow copy: new outer box, same child).
    */

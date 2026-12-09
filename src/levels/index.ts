@@ -12,6 +12,7 @@ import { series as names } from './names';
 import { series as aliasing } from './aliasing';
 import { series as containers } from './containers';
 import { series as copySemantics } from './copy-semantics';
+import { series as fnGotchas } from './fn-gotchas';
 import { series as iterators } from './iterators';
 import { series as functional } from './functional';
 import { series as numpy } from './numpy';
@@ -21,18 +22,22 @@ import { series as threading } from './threading';
 import { series as mutation } from './mutation';
 import { series as functions } from './functions';
 import { series as plotting } from './plotting';
+import { series as programs } from './programs';
 
 /**
  * All series, in teaching order.
  *
  * Pure-Python spine first (basics → flow → loops → functions), then the memory
- * model (names → containers → mutation → aliasing → copy-semantics → iterators),
- * then functional + data libraries (functional → numpy → pandas), and finally
- * concurrency (asyncio → threading) plus plotting.
+ * model (names → containers → mutation → aliasing → copy-semantics → fn-gotchas
+ * → iterators), then functional + data libraries (functional → numpy → pandas),
+ * concurrency (asyncio → threading), plotting, and finally the real programs
+ * that compose everything.
  *
  * Prerequisites are respected: `functions` (def) precedes the libraries and
- * concurrency series that use it, and `mutation` (.append) precedes `aliasing`
- * and `copy-semantics`, which mutate lists.
+ * concurrency series that use it, `mutation` (.append) precedes `aliasing`
+ * and `copy-semantics`, which mutate lists, and `fn-gotchas` (the mutable
+ * default / unbound local foot-guns) comes *after* the memory model, because
+ * both traps are aliasing/scope stories the canvas explains.
  */
 export const sequences: Sequence[] = [
   ...basics,
@@ -44,6 +49,7 @@ export const sequences: Sequence[] = [
   ...mutation,
   ...aliasing,
   ...copySemantics,
+  ...fnGotchas,
   ...iterators,
   ...functional,
   ...numpy,
@@ -51,6 +57,7 @@ export const sequences: Sequence[] = [
   ...asyncio,
   ...threading,
   ...plotting,
+  ...programs,
 ];
 
 /**

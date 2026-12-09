@@ -71,6 +71,18 @@ export const de: Catalog = {
     golf: (used, cmd) => `Befehle: ${used} · ideal: ${cmd}`,
     metaHint: (h) => `Tipp: ${h}`,
 
+    predictTitle: '🔮 Sage die Ausgabe voraus',
+    predictHelp: 'Schreibe vor dem Ausführen, was das Terminal ausgeben wird, und führe dann aus — die App vergleicht.',
+    predictPlaceholder: 'erwartete Ausgabe, z. B. 10.5',
+    predictMatch: '✓ Deine Vorhersage stimmt — dein mentales Modell sitzt.',
+    predictMiss: (expected, actual) => `✗ Vorhergesagt: ${expected} — tatsächlich: ${actual}. Scrolle mit dem Stepper und sieh, wo sie sich trennen.`,
+    predictErrored: 'Der Lauf endete in einem Fehler — auch das ist Information: passe deine Vorhersage an.',
+    predictNothing: '(nichts ausgegeben)',
+    reviewEmpty: 'Noch keine Wiederholungen — löse zuerst ein Speichermodell-Level; `review` übt es dann mit neuen Daten.',
+    reviewHeader: 'Wiederholung (neue Daten zu gelösten Konzepten):',
+    reviewUsage: 'Aufruf: review <Eltern-id>/<Varianten-id>   z.B. review two-names-one-list/grown-shared',
+    reviewHint: '`review` übt gelöste Konzepte erneut — mit neuen Daten',
+
     levelsTitle: 'Level',
     levelsIntro:
       'Wähle eine Herausforderung. Neu hier? Fang oben an — <strong>▶ Hello, world</strong> — und arbeite dich nach unten. Der Kurs baut von einfachem Python über das Speichermodell bis zu den Bibliotheken auf.',

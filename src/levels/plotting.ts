@@ -177,23 +177,6 @@ Watch the board: a small dot appears on the Plot tab badge, and clicking it show
         fieldNotes: ['Real work uses matplotlib; this is a tiny stand-in', 'Keep the data (lists) and the chart separate, as here'],
       },
       {
-        id: 'plot-trend',
-        eli: 'eli20',
-        name: 'Plot a computed trend',
-        brief: 'Define `sq(n)`, build a list of squared values, then `line(xs, ys)` to draw a connected trend.',
-        hint: 'line() connects points in order.',
-        start: '',
-        command: 5,
-        difficulty: 4,
-        goal: { type: 'plot', kind: 'line' },
-        solution: 'def sq(n):\n    return n * n\nxs = [1, 2, 3]\nys = [sq(1), sq(2), sq(3)]\nline(xs, ys)',
-        lesson: `Here the series is **computed**, not typed. \`sq\` produces each \`y\`, the \`ys\` list is built from those results, and \`line(xs, ys)\` connects the points in order.
-
-This is the shape of real plotting: transform some data, gather it into aligned series, then draw. The function call frames you saw in S5 are doing work that feeds the chart.`,
-        learning: ['Compute a series first, then plot the aligned lists', '`line()` joins points in order to show a trend'],
-        fieldNotes: ['With a real NumPy array, `ys = sq_vec(xs)` vectorizes this in one step — on a plain list it raises TypeError, so build the list element by element as here', 'Always keep `xs` and `ys` the same length before plotting'],
-      },
-      {
         id: 'plot-bar',
         eli: 'eli10',
         name: 'Bar chart',
@@ -277,6 +260,23 @@ Use a pie when the values add up to something meaningful — parts of 100%, piec
 The x-axis must be ordered (time, an index); the fill is only meaningful over an ordered axis.`,
         learning: ['`area(xs, ys)` fills the region under a line', 'An area chart emphasizes the *magnitude* accumulating along an ordered axis'],
         fieldNotes: ['matplotlib: `plt.fill_between(xs, ys)`', 'Stacked area charts show several series summing to a total'],
+      },
+      {
+        id: 'plot-trend',
+        eli: 'eli20',
+        name: 'Plot a computed trend',
+        brief: 'Define `sq(n)`, build a list of squared values, then `line(xs, ys)` to draw a connected trend.',
+        hint: 'line() connects points in order.',
+        start: '',
+        command: 5,
+        difficulty: 4,
+        goal: { type: 'plot', kind: 'line' },
+        solution: 'def sq(n):\n    return n * n\nxs = [1, 2, 3]\nys = [sq(1), sq(2), sq(3)]\nline(xs, ys)',
+        lesson: `Here the series is **computed**, not typed. \`sq\` produces each \`y\`, the \`ys\` list is built from those results, and \`line(xs, ys)\` connects the points in order.
+
+This is the shape of real plotting: transform some data, gather it into aligned series, then draw. The function call frames you saw in S5 are doing work that feeds the chart.`,
+        learning: ['Compute a series first, then plot the aligned lists', '`line()` joins points in order to show a trend'],
+        fieldNotes: ['With a real NumPy array, `ys = sq_vec(xs)` vectorizes this in one step — on a plain list it raises TypeError, so build the list element by element as here', 'Always keep `xs` and `ys` the same length before plotting'],
       },
       {
         id: 'plot-boxplot',

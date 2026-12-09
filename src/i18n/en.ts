@@ -67,6 +67,18 @@ export const en: Catalog = {
     golf: (used, cmd) => `commands: ${used} · ideal: ${cmd}`,
     metaHint: (h) => `Hint: ${h}`,
 
+    predictTitle: '🔮 Predict the output',
+    predictHelp: 'Before you run: what will the terminal print? Type your prediction, then run — the app compares.',
+    predictPlaceholder: 'expected output, e.g. 10.5',
+    predictMatch: '✓ Your prediction matched — your mental model is right.',
+    predictMiss: (expected, actual) => `✗ Predicted: ${expected} — actual: ${actual}. Scrub the stepper and watch where they diverge.`,
+    predictErrored: 'The run errored — that is data too: update your prediction from the canvas.',
+    predictNothing: '(nothing printed)',
+    reviewEmpty: 'No reviews yet — solve a memory-model level first; `review` then re-serves it with new data.',
+    reviewHeader: 'Review queue (new data on solved concepts):',
+    reviewUsage: 'Usage: review <parent-id>/<variant-id>   e.g. review two-names-one-list/grown-shared',
+    reviewHint: 'type `review` to re-practice solved concepts with new data',
+
     levelsTitle: 'Levels',
     levelsIntro:
       'Pick a challenge. New here? Start at the top — <strong>▶ Hello, world</strong> — and work down. The course builds from plain Python up to the memory model, then the libraries.',

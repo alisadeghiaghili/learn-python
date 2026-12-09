@@ -89,6 +89,19 @@ export interface UiCopy {
   golf: (used: number, cmd: number) => string;
   metaHint: (h: string) => string;
 
+  // —— predict-the-output exercise (predict series) + review queue (variants)
+  predictTitle: string;
+  predictHelp: string;
+  predictPlaceholder: string;
+  predictMatch: string;
+  predictMiss: (expected: string, actual: string) => string;
+  predictErrored: string;
+  predictNothing: string;
+  reviewEmpty: string;
+  reviewHeader: string;
+  reviewUsage: string;
+  reviewHint: string;
+
   // —— levels modal
   levelsTitle: string;
   levelsIntro: string;

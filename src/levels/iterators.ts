@@ -87,6 +87,23 @@ The canvas shows two iterator boxes both edged at one list, but their cursors ar
           predicates: [preds.iteratesOver('it', 'xs'), preds.exhausted('it')],
         },
         solution: 'next(it)\nnext(it)\nnext(it)',
+        variants: [
+          {
+            id: 'walk-to-end-again',
+            eli: 'eli15',
+            name: 'Exhaust the iterator (again)',
+            brief: 'Same idea, new data: walk the iterator over `[7, 8, 9]` to its end with `next` — it must finish **exhausted**.',
+            hint: 'next(it) three times',
+            start: 'xs = [7, 8, 9]\nit = iter(xs)',
+            command: 3,
+            difficulty: 3,
+            goal: {
+              type: 'predicates',
+              predicates: [preds.iteratesOver('it', 'xs'), preds.exhausted('it')],
+            },
+            solution: 'next(it)\nnext(it)\nnext(it)',
+          },
+        ],
         lesson: `Keep calling \`next(it)\` and the cursor climbs 1, 2, 3. After the last element, the iterator is **exhausted** — its cursor sits at the end of the list.
 
 In real Python, calling \`next()\` on an exhausted iterator raises \`StopIteration\`; that is precisely the signal a \`for\` loop watches for to know it is done. Here the goal is simply to reach the end: the iterator has consumed the whole list without the list ever changing.`,

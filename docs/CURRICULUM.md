@@ -223,11 +223,35 @@ the selected frame through the existing `renderMemory`/`renderRam`. This is what
 makes the `watch-the-loop` level real: the same code runs, and the learner steps
 through it to *see* each iteration change the canvas.
 
+### 2.9 Predict exercise, review variants, progressive disclosure
+
+Three teaching mechanisms sit on top of the catalog (all UI-side; the engine and
+goal system are untouched):
+
+- **Predict the output** (`Sequence.predict`). A `predict` series (aliasing,
+  mutation, copy-semantics, fn-gotchas) shows a guess box in the dock: the
+  learner writes what the run will print *before* running it; after the run the
+  app compares the prediction with the actual stdout and says so (✓ matched /
+  ✗ diverged — scrub the stepper to find where). Prediction is the exercise;
+  the run is the feedback.
+- **Review variants** (`Level.variants`). Solved concepts come back with **new
+  data**: each variant is a full task (start/goal/solution) on the parent's
+  concept, replayed through the same solve gate (`tests/levels.test.ts`). The
+  `review` meta-command lists the variants of *solved* levels (`review`) and
+  plays one (`review <parent>/<variant>`); progress is stored under
+  `<parentId>::<variantId>`. Review reinforces learned material — it never gates
+  progress. Variant copy is English-only for now.
+- **Progressive board disclosure.** The RAM tab appears with the `names` series
+  and the Plot tab with `plotting` (the furthest series reached is persisted, so
+  a tab stays unlocked once introduced); the sandbox unlocks everything. This
+  keeps the eli5 first levels to one board while the curriculum is still about
+  code, not graphs.
+
 ---
 
 ## 3. The catalog (current)
 
-**93 levels across 16 series.** Series are in teaching order. `band` is the
+**95 levels across 18 series.** Series are in teaching order. `band` is the
 level's ELI band.
 
 The course now opens with **pure Python from zero** — `print`, values, names,
@@ -235,20 +259,26 @@ math, strings, decisions (`if`/`elif`/`else`), and loops (`for`/`range`/
 `while`) — before any memory-model vocabulary. The memory model (names,
 containers, aliasing, copy) is the *second* layer, reached only after the learner
 has felt real control flow. Prerequisites are respected: `functions` (`def`)
-precedes every series that calls a function, and `mutation` (`.append`) precedes
-the aliasing and copy series that mutate lists.
+precedes every series that calls a function, `mutation` (`.append`) precedes the
+aliasing and copy series that mutate lists, and the two classic function
+foot-guns (`fn-gotchas`) come *after* the memory model — both are aliasing/scope
+stories the canvas explains, so meeting them at catalog position ~55 (not ~29)
+means the learner already has the object model that makes them click. The course
+ends with **real programs** (`programs`): multi-statement scripts that compose
+everything into something that reports on data.
 
 | Series | Title | Levels |
 |--------|-------|--------|
 | `basics` | First Steps | 9 |
 | `flow` | Decisions | 8 |
 | `loops` | Repeating | 7 |
-| `functions` | Functions & Frames | 6 |
+| `functions` | Functions & Frames | 4 |
 | `names` | Names & Bindings | 6 |
 | `containers` | Containers in Memory | 5 |
 | `mutation` | Mutation & Methods | 5 |
 | `aliasing` | Aliasing & Copy | 5 |
 | `copy-semantics` | Copy Semantics | 3 |
+| `fn-gotchas` | Function Gotchas | 2 |
 | `iterators` | Iterators & Iterables | 4 |
 | `functional` | Defaults & Functional | 4 |
 | `numpy` | NumPy: Buffers & Views | 5 |
@@ -256,6 +286,7 @@ the aliasing and copy series that mutate lists.
 | `asyncio` | Asyncio: Coroutines, Tasks & the Event Loop | 5 |
 | `threading` | Threading: Threads, Shared State & the Data Race | 5 |
 | `plotting` | Plotting & Capstone | 11 |
+| `programs` | Real Programs | 2 |
 
 ### Foundations (from zero)
 
@@ -316,6 +347,11 @@ learner scrubs the recorded frames with the board's transport controls (⏮ ◀ 
 | `call-and-bind` | eli10 | Call and bind |
 | `rebind-in-fn-is-local` | eli20 | Rebind inside a function |
 | `mutate-argument` | eli20 | Mutate the argument |
+
+**`fn-gotchas` — Function Gotchas** (after the memory model, on purpose)
+
+| id | band | name |
+|----|------|------|
 | `mutable-default-arg` | eli20 | The mutable default |
 | `unbound-local` | eli20 | The unbound local |
 
@@ -386,21 +422,29 @@ learner scrubs the recorded frames with the board's transport controls (⏮ ◀ 
 | `map-lazy` | eli15 | `map`: a lazy transform |
 | `filter-truthy` | eli15 | `filter`: keep what is truthy |
 
-**`plotting` — Plotting & Capstone** (the full data-visualization set)
+**`plotting` — Plotting & Capstone** (the full data-visualization set; ordered
+by band so the ramp never drops more than one step inside the series)
 
 | id | band | name |
 |----|------|------|
 | `plot-scatter` | eli15 | First plot |
-| `plot-trend` | eli20 | Plot a computed trend |
 | `plot-bar` | eli10 | Bar chart |
 | `plot-countplot` | eli10 | Countplot |
 | `plot-hist` | eli15 | Histogram |
 | `plot-pie` | eli15 | Pie chart |
 | `plot-area` | eli15 | Area chart |
+| `plot-trend` | eli20 | Plot a computed trend |
 | `plot-boxplot` | eli20 | Boxplot |
 | `plot-heatmap` | eli20 | Heatmap |
 | `plot-regression` | eliphd | Regression line |
 | `capstone-shared-mutation` | eliphd | Capstone: alias + mutate + plot |
+
+**`programs` — Real Programs** (the course finale: programs, not puzzles)
+
+| id | band | name |
+|----|------|------|
+| `prog-grade-report` | eli20 | Grade report program |
+| `prog-sales-report` | eliphd | Daily sales report |
 
 ### Data libraries
 
@@ -609,6 +653,7 @@ the whole reason we prioritize.
 | 4 | beautifulsoup | HTML is a heap **tree** | `DomNode` | #13 | ★★★ |
 | 5 | re, datetime, pytz | a compiled pattern; identity = value | `Pattern`/`Match`, `Datetime`/`TZ` | #14 | ★★ |
 | 6 | requests | a Response box → body → `.json()` dict | `Response` | (response chain) | ★ |
+| 6.5 | **classes & OOP** *(prerequisite for phase 7)* | a class is a factory on the heap; an instance is a box with a method table | `instance` (type = class name) | (class → instance edges) | ★★★ |
 | 7 | SQLAlchemy, pyodbc | a Model/Session; a Connection → row boxes | `Model`/`Session`, `Connection`/`Cursor` | (1-to-many links) | ★★ |
 | 8 | **asyncio** ✅ | a coroutine; the tick loop | `coroutine`/`task`/`eventloop` | #9 | ★★★ |
 | 8 | **threading** ✅ | a call in its own frame sharing the heap, preempted per statement; a lock serializes a critical section | `thread`/`lock` | #11, #16 | ★★★ |
@@ -618,8 +663,10 @@ the whole reason we prioritize.
 
 Ordering is deliberate: **Phase 0 first** (foundational; its iterator primitive is
 reused later), **numpy** as the identity flagship, **pandas** as the table
-exemplar, **asyncio** as the concurrency exemplar, and **matplotlib/plotly last**
-(their point is output, not identity — they only get "Figure/Axes are objects").
+exemplar, **asyncio** as the concurrency exemplar, **classes & OOP before
+SQLAlchemy** (an ORM is class-based — the class series is a hard prerequisite of
+phase 7, not an optional add-on), and **matplotlib/plotly last** (their point is
+output, not identity — they only get "Figure/Axes are objects").
 
 ### Adding a library — checklist
 

@@ -8,7 +8,7 @@
 import { createSession, type Session, referenceEdges, liveObjectIds } from '../engine/session';
 import { setTraceEnabled } from '../engine/evaluator';
 import { checkGoal } from '../engine/checks';
-import type { GoalSpec, Level, MemoryState, Sequence, Snapshot } from '../engine/types';
+import type { GoalSpec, Level, LevelVariant, MemoryState, Sequence, Snapshot } from '../engine/types';
 import { splitPythonStatements } from '../engine/steps';
 import { allLevels, getLevel, levelIndex, sequenceForLevel, sequences } from '../levels/index';
 import { renderMemory, renderRam } from './memory';
@@ -27,6 +27,16 @@ const COFFEE_URL = 'https://www.buymeacoffee.com/alisadeghil';
 const COFFEE_BEDE_URL = 'https://www.coffeebede.com/alisadeghiaghili';
 const PROGRESS_KEY = 'learn-python-progress-v1';
 const DRAFTS_KEY = 'learn-python-script-drafts-v1';
+
+/** Progressive board disclosure: the RAM tab appears with the memory-model
+ *  series, the Plot tab with the plotting series (sandbox always shows all). */
+const RAM_UNLOCK_SERIES = 'names';
+const PLOT_UNLOCK_SERIES = 'plotting';
+
+/** Normalize predicted/actual output for comparison: trim lines, drop blanks. */
+function normalizeOutput(lines: string[]): string {
+  return lines.map((l) => l.trim()).filter((l) => l.length > 0).join('\n');
+}
 
 /** Five equal-size dots; filled count = difficulty 1–5. */
 function renderDiffDots(difficulty: number): string {
@@ -154,6 +164,14 @@ export class App {
    *  (issue #14: the solution is hidden until you try). */
   private solutionRevealed = false;
   private checkResults: DockCheck[] = [];
+  /** The review variant currently being played (parent + variant), if any. */
+  private variant: { parent: Level; variant: LevelVariant } | null = null;
+  /** The learner's current "predict the output" guess (predict series only). */
+  private predictValue = '';
+  /** The last prediction's verdict, shown in the dock until the next guess. */
+  private predictVerdict: { ok: boolean; text: string } | null = null;
+  /** Furthest series index reached (drives progressive RAM/Plot disclosure). */
+  private maxSeriesReached = loadMaxSeries();
   /** Reopens the UI guide after a highlight tour finishes (see openUiHelp). */
   private helpReopenTimer: number | null = null;
 
@@ -412,7 +430,18 @@ export class App {
 
   /** Rebuild the shell so every chrome string re-renders in the active locale. */
   private remountAfterLocale(): void {
-    if (this.level) {
+    if (this.variant && this.level) {
+      // A review variant keeps its (English-only) task copy but re-picks up
+      // the parent's localized teaching.
+      const current = this.level;
+      const teaching = localizeLevel(this.variant.parent);
+      this.level = {
+        ...current,
+        lesson: teaching.lesson,
+        learning: teaching.learning,
+        fieldNotes: teaching.fieldNotes,
+      };
+    } else if (this.level) {
       const raw = getLevel(this.level.id);
       if (raw) this.level = localizeLevel(raw);
     }
@@ -428,27 +457,67 @@ export class App {
   enterLevel(id: string, opts?: { openLesson?: boolean }): void {
     const raw = getLevel(id);
     if (!raw) return;
+    this.variant = null;
     // Stash the editor draft for the level being left before switching.
     if (this.level) this.drafts[this.level.id] = this.editor.getValue();
-    const level = localizeLevel(raw);
+    this.enterLevelCore(localizeLevel(raw), id, opts);
+  }
+
+  /**
+   * Enter a review variant: a pseudo-level assembled from the parent's
+   * teaching (localized lesson/learning/fieldNotes) and the variant's task
+   * data. Progress is recorded under `<parentId>::<variantId>`. The review
+   * command is the entry point; the URL stays on the parent level.
+   */
+  enterVariant(parentId: string, variantId: string): boolean {
+    const parent = getLevel(parentId);
+    const variant = parent?.variants?.find((v) => v.id === variantId);
+    if (!parent || !variant) return false;
+    if (this.level) this.drafts[this.level.id] = this.editor.getValue();
+    const teaching = localizeLevel(parent);
+    const pseudo: Level = {
+      id: `${parent.id}::${variant.id}`,
+      name: variant.name,
+      eli: variant.eli,
+      brief: variant.brief,
+      hint: variant.hint,
+      start: variant.start,
+      command: variant.command,
+      difficulty: variant.difficulty,
+      goal: variant.goal,
+      solution: variant.solution,
+      lesson: teaching.lesson,
+      learning: teaching.learning,
+      fieldNotes: teaching.fieldNotes,
+    };
+    this.variant = { parent, variant };
+    this.enterLevelCore(pseudo, null);
+    return true;
+  }
+
+  private enterLevelCore(level: Level, urlId: string | null, opts?: { openLesson?: boolean }): void {
     this.level = level;
     this.showHint = false;
     this.statementsUsed = 0;
     this.levelCompleted = false;
     this.solutionRevealed = false;
     this.undoStack = [];
+    this.predictValue = '';
+    this.predictVerdict = null;
     this.terminal.clear();
     this.terminal.push('meta', ui().levelMeta(level.name));
 
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set('level', id);
-      url.searchParams.delete('mode');
-      url.searchParams.delete('sandbox');
-      window.history.replaceState({}, '', url.toString());
-      safeSet(PROGRESS_KEY + '_last', id);
-    } catch {
-      // ignore
+    if (urlId) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('level', urlId);
+        url.searchParams.delete('mode');
+        url.searchParams.delete('sandbox');
+        window.history.replaceState({}, '', url.toString());
+        safeSet(PROGRESS_KEY + '_last', urlId);
+      } catch {
+        // ignore
+      }
     }
 
     this.session.reset();
@@ -468,23 +537,56 @@ export class App {
     // pre-filled hint, and the dock's NEXT box shows a "try it" placeholder.
     this.terminal.setHint(null);
 
+    this.touchSeries();
+    this.updateBoardUnlock();
     this.board.setPlots(this.session.state.plots);
     this.renderBoards();
     this.refreshDock();
     this.updateTitle();
     // Restore this level's own script draft (or start blank), so the previous
     // level's code never leaks into the new one (issues #36 / #40).
-    this.editor.setValue(this.drafts[id] ?? '');
+    this.editor.setValue(this.drafts[level.id] ?? '');
 
     if (opts?.openLesson) this.openLesson();
+  }
+
+  /** Track the furthest series reached, so the RAM/Plot tabs stay unlocked
+   *  once the curriculum has introduced them. */
+  private touchSeries(): void {
+    const id = this.variant ? this.variant.parent.id : this.level?.id;
+    if (!id) return;
+    const idx = sequences.findIndex((s) => s.levels.some((l) => l.id === id));
+    if (idx > this.maxSeriesReached) {
+      this.maxSeriesReached = idx;
+      safeSet(PROGRESS_KEY + '_maxseries', String(idx));
+    }
+  }
+
+  /** Progressive disclosure: hide boards the curriculum has not reached yet.
+   *  The sandbox (free play) unlocks everything. */
+  private updateBoardUnlock(): void {
+    if (!this.level) {
+      this.board.setUnlocked(true, true);
+      return;
+    }
+    const id = this.variant ? this.variant.parent.id : this.level.id;
+    const idx = sequences.findIndex((s) => s.levels.some((l) => l.id === id));
+    const reached = (seriesId: string): boolean => {
+      const at = sequences.findIndex((s) => s.id === seriesId);
+      return idx >= at || this.maxSeriesReached >= at;
+    };
+    this.board.setUnlocked(reached(RAM_UNLOCK_SERIES), reached(PLOT_UNLOCK_SERIES));
   }
 
   enterSandbox(): void {
     if (this.level) this.drafts[this.level.id] = this.editor.getValue();
     this.level = null;
+    this.variant = null;
     this.showHint = false;
     this.statementsUsed = 0;
     this.levelCompleted = false;
+    this.predictValue = '';
+    this.predictVerdict = null;
     this.undoStack = [];
     this.terminal.clear();
     this.terminal.push('meta', ui().sandboxWelcome);
@@ -502,6 +604,7 @@ export class App {
     }
 
     this.session.reset();
+    this.board.setUnlocked(true, true); // free play: every board is available
     this.board.setPlots([]);
     this.renderBoards();
     this.renderDock();
@@ -511,7 +614,8 @@ export class App {
 
   private updateTitle(): void {
     if (this.level) {
-      const idx = levelIndex(this.level.id) + 1;
+      // A review variant borrows its parent's position in the title line.
+      const idx = (this.variant ? levelIndex(this.variant.parent.id) : levelIndex(this.level.id)) + 1;
       this.titleEl.textContent = ui().titleLine(idx, this.level.name);
     } else {
       this.titleEl.textContent = ui().sandboxTitle;
@@ -578,12 +682,17 @@ export class App {
       saveDrafts(this.drafts);
     }
 
+    // Predict series: capture the learner's guess BEFORE the run, then compare
+    // it with what actually printed — the guess is the exercise, the run is
+    // the feedback.
+    const prediction = this.isPredictLevel() ? this.predictValue.trim() : '';
+    let newOut: string[] = [];
     try {
       this.stepIndex = null; // a fresh run shows the final state, not an old step
       this.lastRunErrored = false;
       const before = this.session.state.stdout.length;
       this.session.run(source);
-      const newOut = this.session.state.stdout.slice(before);
+      newOut = this.session.state.stdout.slice(before);
       for (const line of newOut) this.terminal.push('out', line);
       this.statementsUsed += countStatements(source);
     } catch (err) {
@@ -591,10 +700,37 @@ export class App {
       this.terminal.push('err', err instanceof Error ? err.message : String(err));
     }
 
+    if (prediction) this.judgePrediction(prediction, newOut);
+
     this.board.setPlots(this.session.state.plots);
     this.board.setTrace(this.session.state.trace ?? []);
     this.renderBoards();
     if (this.level) this.checkVerification(source);
+  }
+
+  /** True when the active level lives in a `predict` series (or is a review
+   *  variant of one). */
+  private isPredictLevel(): boolean {
+    if (!this.level) return false;
+    const id = this.variant ? this.variant.parent.id : this.level.id;
+    return Boolean(sequenceForLevel(id)?.predict);
+  }
+
+  /** Compare the prediction with the actual output; record the verdict (the
+   *  dock re-renders right after, so the verdict shows without an extra pass). */
+  private judgePrediction(prediction: string, newOut: string[]): void {
+    const u = ui();
+    if (this.lastRunErrored) {
+      this.predictVerdict = { ok: false, text: u.predictErrored };
+      return;
+    }
+    const actual = normalizeOutput(newOut);
+    const ok = normalizeOutput([prediction]) === actual;
+    const text = ok
+      ? u.predictMatch
+      : u.predictMiss(prediction, actual || u.predictNothing);
+    this.predictVerdict = { ok, text };
+    this.terminal.push(ok ? 'ok' : 'err', text);
   }
 
   /**
@@ -659,7 +795,9 @@ export class App {
     const golf = used <= cmd ? u.golfOnPar : u.golfStatements(used, cmd);
     this.terminal.push('ok', u.okLevelComplete(golf));
 
-    const nextRaw = allLevels()[levelIndex(level.id) + 1];
+    const nextRaw = this.variant
+      ? allLevels()[levelIndex(this.variant.parent.id) + 1]
+      : allLevels()[levelIndex(level.id) + 1];
     const next = nextRaw ? localizeLevel(nextRaw) : undefined;
     const cheer = CHEERS[Math.floor(Math.random() * CHEERS.length)]!;
     const bodyHtml = `
@@ -797,10 +935,32 @@ export class App {
         <ul>${level.fieldNotes.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
       </div>` : ''}
       <div class="par-note">${this.bestNote(level)}</div>
+      ${this.isPredictLevel() && !this.levelCompleted ? this.predictBoxHtml() : ''}
       ${nextBlock}
       <ul class="goal-list">${items}</ul>
       ${this.showHint ? `<div class="par-note"><strong>${escapeHtml(u.hintLabel)}</strong> ${renderMarkdown(level.hint)}</div>` : ''}
     `;
+    // The predict input is re-created on every dock render; keep its value in
+    // app state (typing must not trigger a re-render, only the run reads it).
+    const predictInput = this.dockEl.querySelector<HTMLInputElement>('#predict-input');
+    predictInput?.addEventListener('input', () => {
+      this.predictValue = predictInput.value;
+    });
+  }
+
+  /** The "predict the output" exercise box (predict series, before clearing). */
+  private predictBoxHtml(): string {
+    const u = ui();
+    const verdict = this.predictVerdict
+      ? `<div class="predict-verdict ${this.predictVerdict.ok ? 'is-ok' : 'is-miss'}">${escapeHtml(this.predictVerdict.text)}</div>`
+      : '';
+    return `<div class="predict-box">
+      <div class="next-title">${escapeHtml(u.predictTitle)}</div>
+      <p class="predict-help">${escapeHtml(u.predictHelp)}</p>
+      <input class="predict-input" id="predict-input" dir="ltr" type="text" autocomplete="off" spellcheck="false"
+        placeholder="${escapeHtml(u.predictPlaceholder)}" value="${escapeHtml(this.predictValue)}">
+      ${verdict}
+    </div>`;
   }
 
   private bestNote(level: Level): string {
@@ -812,7 +972,7 @@ export class App {
   /* —— Meta commands —— */
 
   private isMeta(source: string): boolean {
-    return /^(help|levels|lesson|level|goal|hint|solution|undo|reset|sandbox|script|clear|golf)\b/.test(source);
+    return /^(help|levels|lesson|level|goal|hint|solution|undo|reset|sandbox|script|clear|golf|review)\b/.test(source);
   }
 
   private runMeta(source: string): void {
@@ -871,8 +1031,48 @@ export class App {
       case 'golf':
         if (this.level) this.terminal.push('meta', u.golf(this.statementsUsed, this.level.command));
         return;
+      case 'review':
+        this.runReview(rest);
+        return;
       default:
         this.terminal.push('err', u.unknownCommand(cmd));
+    }
+  }
+
+  /**
+   * The review queue: solved concepts re-served with new data (variants).
+   * `review` lists what is pending; `review <parentId>/<variantId>` plays one.
+   * Only levels whose parent is already solved appear — review reinforces
+   * learned material, it never gates progress.
+   */
+  private runReview(rest: string[]): void {
+    const u = ui();
+    if (rest.length === 0) {
+      const lines: string[] = [];
+      for (const level of allLevels()) {
+        if (!this.progress[level.id]?.solved) continue;
+        for (const v of level.variants ?? []) {
+          const done = this.progress[`${level.id}::${v.id}`]?.solved;
+          lines.push(`${done ? '✓' : '○'} review ${level.id}/${v.id} — ${v.name}`);
+        }
+      }
+      if (!lines.length) {
+        this.terminal.push('meta', u.reviewEmpty);
+        return;
+      }
+      this.terminal.push('meta', u.reviewHeader);
+      for (const line of lines) this.terminal.push('meta', line);
+      this.terminal.push('meta', u.reviewUsage);
+      return;
+    }
+    const key = rest.join(' ');
+    const slash = key.indexOf('/');
+    if (slash <= 0 || slash === key.length - 1) {
+      this.terminal.push('err', u.reviewUsage);
+      return;
+    }
+    if (!this.enterVariant(key.slice(0, slash), key.slice(slash + 1))) {
+      this.terminal.push('err', u.unknownLevel(key));
     }
   }
 
@@ -972,6 +1172,7 @@ export class App {
             <li><span class="par-note">ideal 3 commands</span> ${escapeHtml(u.legendPar)}</li>
             <li><span class="chip ok">✓ N</span> ${escapeHtml(u.legendSolved)}</li>
             <li><span class="start-mark">▶</span> ${escapeHtml(u.legendStart)}</li>
+            <li><span class="start-mark">↻</span> ${escapeHtml(u.reviewHint)}</li>
           </ul>
         </div>
         ${body}`,
@@ -1174,6 +1375,12 @@ function loadProgress(): Progress {
   } catch {
     return {};
   }
+}
+
+/** Furthest series index the learner has ever reached (board disclosure). */
+function loadMaxSeries(): number {
+  const n = Number(safeGet(PROGRESS_KEY + '_maxseries') ?? '');
+  return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
 function loadDrafts(): Record<string, string> {

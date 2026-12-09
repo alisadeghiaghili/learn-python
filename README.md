@@ -1,6 +1,6 @@
 # learn-python
 
-An interactive **Python memory-model** visualizer, sandbox, and 93-level challenge
+An interactive **Python memory-model** visualizer, sandbox, and 95-level challenge
 course — where you watch what happens in RAM, not just read about it.
 
 **Live:** https://alisadeghiaghili.github.io/learn-python/
@@ -19,10 +19,17 @@ of those questions *visible*.
 
 ## The course
 
-**93 levels across 16 series, in three languages (English, German, Farsi),**
+**95 levels across 18 series, in three languages (English, German, Farsi),**
 starting from zero and ramping to a capstone. Each level carries an **ELI band**
 (`ELI5` → `ELI-PHD`) so you know how deep it goes, and the data/concurrency series
 have a **deep lesson** — the full ELI5→ELI-PHD ramp with inline diagrams.
+
+The memory-model series add a **predict exercise** — guess what the run will
+print *before* you run it, and the app compares. Every solved concept can come
+back through the **`review` queue** with new data (spaced practice, not new
+theory). And the boards follow the curriculum: the RAM view arrives with the
+memory model, the Plot tab with the plotting series — an eli5 learner sees one
+board, not four.
 
 ```
 First Steps  →  Decisions  →  Repeating  →  Functions & Frames
@@ -30,6 +37,7 @@ First Steps  →  Decisions  →  Repeating  →  Functions & Frames
         ↓ the memory model arrives
 Names & Bindings  →  Containers in Memory  →  Mutation & Methods
    →  Aliasing & Copy  →  Copy Semantics (shallow vs deep)
+   →  Function Gotchas (the mutable default, the unbound local)
    →  Iterators & Iterables  →  Defaults & Functional (defaultdict, map, filter)
         ↓ the data libraries
 NumPy: Buffers & Views  →  Pandas: Tables as windows over a buffer
@@ -37,7 +45,7 @@ NumPy: Buffers & Views  →  Pandas: Tables as windows over a buffer
 Asyncio (coroutines, tasks, the event loop)
    →  Threading (shared state, the data race, locks)
         ↓
-Plotting & Capstone
+Plotting & Capstone  →  Real Programs (multi-statement scripts that report on data)
 ```
 
 Every level has a brief, an optional hint, a **goal** (a predicate or a target
@@ -77,7 +85,7 @@ npm run dev      # → http://127.0.0.1:5173
 ## Test
 
 ```bash
-npm test         # vitest run — 209 tests
+npm test         # vitest run — 210 tests
 npm run build    # type-check (tsc --noEmit) + production build to dist/
 ```
 
@@ -88,13 +96,14 @@ Free-play mode: type Python-subset statements. Meta-commands:
 | Command | Effect |
 |---------|--------|
 | `help` | the subset + meta overview |
-| `levels` | list the 93 levels / 16 series |
+| `levels` | list the 95 levels / 18 series |
 | `level <id>` | load a level (e.g. `level first-name`) |
 | `lesson` | open the current level's lesson |
 | `goal` / `guide` | focus the right-hand guide panel |
 | `hint` | the level hint |
 | `solution` | reveal the solution |
 | `golf` | statements used vs the command budget |
+| `review` | solved concepts re-served with new data (`review <parent>/<variant>` plays one) |
 | `undo` | undo the last statement |
 | `reset` | reset the level / sandbox |
 | `sandbox` | free-play mode |
@@ -156,7 +165,7 @@ multiprocessing, matplotlib, plotly) extends the same canvas — see
 src/engine/    the simulated runtime — tokenizer, parser, evaluator, memory model,
                record-replay stepper — plus goal checks (checks.ts), the
                "TreeCompare" analogue
-src/levels/    the 16-series / 93-level catalog: one file per series, each with
+src/levels/    the 18-series / 95-level catalog: one file per series, each with
                goals, command budget, solutions, and deep lessons
 src/ui/        app shell, memory canvas, RAM board, plot board, schematic (SVG)
                engine, REPL, dialogs, script editor

@@ -9,6 +9,7 @@ export const series: Sequence[] = [
   {
     id: 'mutation',
     title: 'Mutation & Methods',
+    predict: true,
     levels: [
       {
         id: 'grow-with-append',
@@ -95,6 +96,23 @@ This is the basis of configuration layering — start with defaults, then \`upda
           predicates: [preds.aliased('a', 'b'), preds.hasRepr('b', '[1, 2]')],
         },
         solution: 'a = [1]\nb = a\na += [2]',
+        variants: [
+          {
+            id: 'iadd-alias-grows',
+            eli: 'eli15',
+            name: '+= is in place (again)',
+            brief: 'Same idea, new data: `a = [5]` and `b = a` share one list. Extend `a` in place with `+= [6]` so `b` sees `[5, 6]` while the two stay aliased.',
+            hint: 'a += [6] extends the shared list.',
+            start: 'a = [5]\nb = a',
+            command: 1,
+            difficulty: 3,
+            goal: {
+              type: 'predicates',
+              predicates: [preds.aliased('a', 'b'), preds.hasRepr('b', '[5, 6]')],
+            },
+            solution: 'a += [6]',
+          },
+        ],
         lesson: `Here \`a\` and \`b\` point at the **same** list. Now two operations look similar but are not:
 
 - \`a += [2]\` is \`list.__iadd__\` — it **extends the existing list in place**. Since \`b\` shares that list, \`b\` grows too: \`[1, 2]\`.
