@@ -50,8 +50,11 @@ describe('differential: TS simulator vs. CPython', () => {
   }
 
   it('the known-drift list is explicit and currently matches the catalog', () => {
+    // The last known drift (`float-type`: type() printing a bare `float`
+    // instead of CPython's `<class 'float'>`) is now closed and guarded as a
+    // parity case. Any NEW drift must be added here explicitly.
     const drifts = CASES.filter((c) => c.expect === 'drift').map((c) => c.id).sort();
-    expect(drifts).toEqual(['float-type']);
+    expect(drifts).toEqual([]);
   });
 });
 

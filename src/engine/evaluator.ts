@@ -30,6 +30,23 @@ function isPyNumber(v: RtValue): v is Num {
   return typeof v === 'bigint' || typeof v === 'number';
 }
 
+/**
+ * CPython's bool is a subclass of int: in numeric contexts True/False count
+ * as 1/0 (`True + True` is 2, `-True` is -1, `True == 1`). Returns the
+ * numeric value of any number-or-bool, or null for anything else.
+ */
+function asNum(v: RtValue): Num | null {
+  if (typeof v === 'boolean') return v ? 1n : 0n;
+  if (isPyNumber(v)) return v;
+  return null;
+}
+
+/** The text of a value when it is a heap str object, else null. */
+function heapStringValue(v: RtValue, state: MemoryState): string | null {
+  if (typeof v === 'string' && state.heap[v]?.type === 'str') return state.heap[v].value as string;
+  return null;
+}
+
 /** An int/float display form: ints as-is, floats keeping their `.` (3.0, not 3). */
 function fmtNum(v: Num): string {
   if (typeof v === 'bigint') return v.toString();
@@ -51,14 +68,14 @@ function bigMul(a: bigint, b: bigint): bigint {
   return a * b;
 }
 /** Floor division: int // int stays an int (exact, floor semantics). */
-function bigFloor(a: bigint, b: bigint): bigint {
-  if (b === 0n) throw new Error('ZeroDivisionError: integer division or modulo by zero (line 0)');
+function bigFloor(a: bigint, b: bigint, line: number): bigint {
+  if (b === 0n) throw new Error(`ZeroDivisionError: integer division or modulo by zero (line ${line})`);
   const q = a / b;
   return a % b !== 0n && (a < 0n) !== (b < 0n) ? q - 1n : q;
 }
 /** Modulo with the sign of the divisor, like CPython. */
-function bigMod(a: bigint, b: bigint): bigint {
-  if (b === 0n) throw new Error('ZeroDivisionError: integer division or modulo by zero (line 0)');
+function bigMod(a: bigint, b: bigint, line: number): bigint {
+  if (b === 0n) throw new Error(`ZeroDivisionError: integer division or modulo by zero (line ${line})`);
   const r = a % b;
   return r !== 0n && (r < 0n) !== (b < 0n) ? r + b : r;
 }
@@ -845,11 +862,12 @@ function evalExpr(node: AstNode, state: MemoryState): RtValue {
     case 'UnaryOp': {
       const val = evalExpr(node.operand, state);
       if (node.op === 'not') return !truthy(val, state);
-      if (typeof val !== 'bigint' && typeof val !== 'number') {
+      const num = asNum(val);
+      if (num === null) {
         throw new Error(`TypeError: bad operand type for unary ${node.op}: '${typeName(val, state)}' (line ${node.line})`);
       }
-      if (node.op === '-') return typeof val === 'bigint' ? bigNeg(val) : -val;
-      return val;
+      if (node.op === '-') return typeof num === 'bigint' ? bigNeg(num) : -num;
+      return num;
     }
     case 'BoolOp': {
       const left = evalExpr(node.left, state);
@@ -859,9 +877,30 @@ function evalExpr(node: AstNode, state: MemoryState): RtValue {
       return truthy(left, state) ? left : evalExpr(node.right, state);
     }
     case 'Compare': {
+      // CPython chains comparisons: `a < b <= c` compares pairwise, left to
+      // right, and short-circuits on the first false result (a false
+      // comparison skips evaluating the rest). The parser nests chains
+      // left-associatively, so unwind them into an operand list here.
+      if (node.left.kind === 'Compare') {
+        const ops: string[] = [node.op];
+        const comparators: AstNode[] = [node.right];
+        let cur: AstNode = node.left;
+        while (cur.kind === 'Compare') {
+          ops.unshift(cur.op);
+          comparators.unshift(cur.right);
+          cur = cur.left;
+        }
+        let leftVal = evalExpr(cur, state);
+        for (let i = 0; i < ops.length; i++) {
+          const rightVal = evalExpr(comparators[i]!, state);
+          if (!compareOp(ops[i]!, leftVal, rightVal, state, node.line)) return false;
+          leftVal = rightVal;
+        }
+        return true;
+      }
       const left = evalExpr(node.left, state);
       const right = evalExpr(node.right, state);
-      return compareOp(node.op, left, right, state);
+      return compareOp(node.op, left, right, state, node.line);
     }
     case 'Subscript': {
       const objId = evalExpr(node.object, state);
@@ -945,7 +984,7 @@ function evalCall(node: Extract<AstNode, { kind: 'Call' }>, state: MemoryState):
       return lengthOf(args[0], state);
     }
     if (name === 'type') {
-      return typeName(args[0], state);
+      return typeClassRepr(args[0], state);
     }
     if (name === 'id') {
       return typeof args[0] === 'string' && state.heap[args[0] as string]
@@ -983,7 +1022,11 @@ function evalCall(node: Extract<AstNode, { kind: 'Call' }>, state: MemoryState):
       throw new Error(`TypeError: float() argument must be a string or a number, not '${typeName(a, state)}' (line ${node.line})`);
     }
     if (name === 'str') {
-      return displayValue(args[0], state);
+      // str() of an existing str is that same object in CPython; anything
+      // else becomes a real str heap object, so the result concatenates,
+      // indexes, and carries string methods like a literal.
+      if (typeof args[0] === 'string' && state.heap[args[0] as string]?.type === 'str') return args[0];
+      return allocString(displayValue(args[0], state), state);
     }
     if (name === 'bool') {
       return truthy(args[0], state);
@@ -1656,7 +1699,10 @@ function applyBuiltinCall(fnId: string, args: RtValue[], state: MemoryState, lin
     const a = args[0];
     if (b === 'int') return toInt(a, state, line);
     if (b === 'float') return toFloat(a, state, line);
-    if (b === 'str') return displayValue(a, state);
+    if (b === 'str') {
+      if (typeof a === 'string' && state.heap[a]?.type === 'str') return a;
+      return allocString(displayValue(a, state), state);
+    }
     if (b === 'bool') return truthy(a, state);
     if (b === 'list' || b === 'tuple' || b === 'set') {
       const o = allocObject(b, Array.isArray(a) ? [...(a as unknown as RtValue[])] : [a], '');
@@ -2948,6 +2994,15 @@ function valuesEqual(a: RtValue, b: RtValue, state: MemoryState): boolean {
     return av.every((x) => bv.some((y) => valuesEqual(x, y, state)))
       && bv.every((y) => av.some((x) => valuesEqual(x, y, state)));
   }
+  // CPython's int/float/bool form one numeric equality domain: `1 == 1.0 ==
+  // True` is True. Compare numerically when both sides are numbers-or-bools;
+  // everything else keeps the repr comparison below.
+  const na = asNum(a);
+  const nb = asNum(b);
+  if (na !== null && nb !== null) {
+    if (typeof na === 'bigint' && typeof nb === 'bigint') return na === nb;
+    return Number(na) === Number(nb);
+  }
   return displayValue(a, state) === displayValue(b, state);
 }
 
@@ -3097,6 +3152,30 @@ function typeName(v: RtValue, state: MemoryState): string {
   return typeof v;
 }
 
+/**
+ * CPython class names for the simulated library types, so `type()` of an
+ * ndarray or a DataFrame reads like the real thing.
+ */
+const TYPE_CLASS_NAMES: Record<string, string> = {
+  ndarray: 'numpy.ndarray',
+  dataframe: 'pandas.DataFrame',
+  series: 'pandas.Series',
+  defaultdict: 'collections.defaultdict',
+  builtin: 'builtin_function_or_method',
+  lock: '_thread.lock',
+  listiter: 'list_iterator',
+  tupleiter: 'tuple_iterator',
+  setiter: 'set_iterator',
+  mapiter: 'map',
+  filteriter: 'filter',
+};
+
+/** CPython's `type(x)` display form: `<class 'int'>`, never a bare `int`. */
+function typeClassRepr(v: RtValue, state: MemoryState): string {
+  const t = typeName(v, state);
+  return `<class '${TYPE_CLASS_NAMES[t] ?? t}'>`;
+}
+
 function binOp(op: string, left: RtValue, right: RtValue, state: MemoryState, line: number): RtValue {
   // string concatenation
   const lt = typeName(left, state);
@@ -3179,21 +3258,23 @@ function binOp(op: string, left: RtValue, right: RtValue, state: MemoryState, li
   // promotion rules — int+int stays exact, mixing in a float yields a float.
   const numericOps = new Set(['+', '-', '*', '/', '//', '%', '**']);
   if (numericOps.has(op)) {
-    if (!isPyNumber(left) || !isPyNumber(right)) {
+    // bool counts as int here (CPython's bool is an int subclass), so
+    // `True + True` is 2 and `True * 3` is 3, not a TypeError.
+    const l = asNum(left);
+    const r = asNum(right);
+    if (l === null || r === null) {
       throw new Error(
         `TypeError: unsupported operand type(s) for ${op}: '${typeName(left, state)}' and '${typeName(right, state)}' (line ${line})`,
       );
     }
-    const l = left as Num;
-    const r = right as Num;
     const bothInt = typeof l === 'bigint' && typeof r === 'bigint';
     if (bothInt) {
       // int + int / - / * / // / % / ** stay exact bigints (true division / is a float).
       if (op === '+') return bigAdd(l, r);
       if (op === '-') return bigSub(l, r);
       if (op === '*') return bigMul(l, r);
-      if (op === '//') return bigFloor(l, r);
-      if (op === '%') return bigMod(l, r);
+      if (op === '//') return bigFloor(l, r, line);
+      if (op === '%') return bigMod(l, r, line);
       if (op === '**') return bigPow(l, r);
       if (r === 0n) throw new Error(`ZeroDivisionError: division by zero (line ${line})`);
       return Number(l) / Number(r); // /
@@ -3215,44 +3296,60 @@ function binOp(op: string, left: RtValue, right: RtValue, state: MemoryState, li
   throw new Error(`RuntimeError: unsupported operator ${op} (line ${line})`);
 }
 
-function compareOp(op: string, left: RtValue, right: RtValue, state: MemoryState): boolean {
+/** Membership test for `x in y` / `x not in y`. */
+function membershipOf(left: RtValue, right: RtValue, state: MemoryState): boolean {
+  const container = state.heap[right as string];
+  if (container) {
+    if (['list', 'tuple', 'set'].includes(container.type)) {
+      return (container.value as RtValue[]).some((v) => valuesEqual(v, left, state));
+    }
+    if (container.type === 'dict') {
+      return (container.value as Array<[string, RtValue]>).some(([k]) => k === dictKeyRepr(left, state, 0));
+    }
+    // substring membership: `'a' in 'abc'`
+    if (container.type === 'str') {
+      const needle = heapStringValue(left, state);
+      return needle !== null && (container.value as string).includes(needle);
+    }
+  }
+  // right was a raw value (defensive; strings are heap objects now)
+  if (typeof right === 'string' && typeof left === 'string') return right.includes(left);
+  return false;
+}
+
+function compareOp(op: string, left: RtValue, right: RtValue, state: MemoryState, line: number): boolean {
   if (op === 'is') return left === right;
   if (op === 'is not') return left !== right;
   if (op === '==') return valuesEqual(left, right, state);
   if (op === '!=') return !valuesEqual(left, right, state);
-  if (op === 'in') {
-    const container = state.heap[right as string];
-    if (container) {
-      if (['list', 'tuple', 'set'].includes(container.type)) {
-        return (container.value as RtValue[]).some((v) => valuesEqual(v, left, state));
-      }
-      if (container.type === 'dict') {
-        return (container.value as Array<[string, RtValue]>).some(([k]) => k === dictKeyRepr(left, state, 0));
-      }
-      // substring membership: `'a' in 'abc'`
-      if (container.type === 'str') {
-        return typeof left === 'string' && state.heap[left]?.type === 'str'
-          ? (container.value as string).includes(state.heap[left].value as string)
-          : false;
-      }
-    }
-    // right was a raw value (defensive; strings are heap objects now)
-    if (typeof right === 'string' && typeof left === 'string') return right.includes(left);
+  if (op === 'in' || op === 'not in') {
+    const found = membershipOf(left, right, state);
+    return op === 'in' ? found : !found;
   }
-  // Ordering comparisons need numeric operands of a comparable kind.
+  // Ordering comparisons need numeric operands of a comparable kind (bool
+  // counts as int); strings order lexicographically, like CPython.
   if (['<', '<=', '>', '>='].includes(op)) {
-    if (!isPyNumber(left) || !isPyNumber(right)) {
-      throw new Error(
-        `TypeError: '<' not supported between instances of '${typeName(left, state)}' and '${typeName(right, state)}' (line 0)`,
-      );
+    const l = asNum(left);
+    const r = asNum(right);
+    if (l !== null && r !== null) {
+      const c = typeof l === 'bigint' && typeof r === 'bigint' ? bigCmp(l, r) : Number(l) - Number(r);
+      if (op === '<') return c < 0;
+      if (op === '<=') return c <= 0;
+      if (op === '>') return c > 0;
+      return c >= 0;
     }
-    const l = left as Num;
-    const r = right as Num;
-    const c = typeof l === 'bigint' && typeof r === 'bigint' ? bigCmp(l, r) : Number(l) - Number(r);
-    if (op === '<') return c < 0;
-    if (op === '<=') return c <= 0;
-    if (op === '>') return c > 0;
-    return c >= 0;
+    const ls = heapStringValue(left, state);
+    const rs = heapStringValue(right, state);
+    if (ls !== null && rs !== null) {
+      const c = ls < rs ? -1 : ls > rs ? 1 : 0;
+      if (op === '<') return c < 0;
+      if (op === '<=') return c <= 0;
+      if (op === '>') return c > 0;
+      return c >= 0;
+    }
+    throw new Error(
+      `TypeError: '${op}' not supported between instances of '${typeName(left, state)}' and '${typeName(right, state)}' (line ${line})`,
+    );
   }
   return false;
 }

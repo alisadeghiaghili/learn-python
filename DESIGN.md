@@ -38,6 +38,10 @@ modules), control flow
 (`if`/`for`/`while`), exceptions (except parse/runtime errors shown cleanly), comprehensions beyond
 simple cases, I/O, async, `range`/`sorted`/`min`/`max`/`abs`.
 
+> **Superseded:** this is the original v0 scope. Since then the engine has grown control flow,
+> `range`/`sorted`/`min`/`max`/`abs`, the `numpy` / `pandas` / `asyncio` / `threading` modules, and
+> a 93-level catalog — see the README for the current subset and docs/CURRICULUM.md for the ladder.
+
 A planned curriculum (numpy, pandas, re, datetime, …) extends the same engine — each library is a
 simulated module whose data structures are first-class heap objects on this canvas. See
 `docs/ENGINE-EXTENSION.md` and `docs/adr/002-library-modules.md`.
@@ -47,7 +51,7 @@ simulated module whose data structures are first-class heap objects on this canv
 ```
 src/engine/    simulated Python runtime (tokenizer, parser, evaluator, memory,
                session) + goal checks (checks.ts) — the TreeCompare analogue
-src/levels/    9-series / 35-level catalog + per-level goals, par, solutions
+src/levels/    16-series / 93-level catalog + per-level goals, par, solutions
 src/ui/        app shell, memory canvas, plot board, REPL, dialog, script editor
 src/style.css  design tokens + layout
 index.html     app shell entry

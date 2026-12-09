@@ -408,6 +408,13 @@ class Parser {
       } else if (tok.type === 'KEYWORD' && tok.value === 'in') {
         this.next();
         op = 'in';
+      } else if (tok.type === 'KEYWORD' && tok.value === 'not'
+        && this.tokens[this.pos + 1]?.type === 'KEYWORD' && this.tokens[this.pos + 1]?.value === 'in') {
+        // `x not in y` — the negated membership operator (the README lists it
+        // as part of the subset; without this branch it was a SyntaxError).
+        this.next(); // 'not'
+        this.next(); // 'in'
+        op = 'not in';
       } else {
         break;
       }

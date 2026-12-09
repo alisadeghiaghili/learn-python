@@ -20,7 +20,7 @@ describe('engine', () => {
     expect(state.frames[0].locals.y).toBe(3.0);
     expect(displayValue(state.frames[0].locals.y, state)).toBe('3.0');
     const typed = runFresh('y = 3.0\nprint(type(y))');
-    expect(typed.stdout).toEqual(['float']);
+    expect(typed.stdout).toEqual(["<class 'float'>"]);
   });
 
   test('big ints are exact (2 ** 100)', () => {

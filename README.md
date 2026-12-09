@@ -77,7 +77,7 @@ npm run dev      # → http://127.0.0.1:5173
 ## Test
 
 ```bash
-npm test         # vitest run — 194 tests
+npm test         # vitest run — 209 tests
 npm run build    # type-check (tsc --noEmit) + production build to dist/
 ```
 
@@ -120,9 +120,10 @@ can show what a real interpreter hides.
   default parameters, `global` / `nonlocal`, `UnboundLocalError`
 - **Builtins** — `print` (with `sep=` / `end=`), `len`, `type`, `id`, `int`,
   `str`, `bool`, `range`, `iter`, `next`, `map`, `filter`, `reduce`, `list`,
-  `dict`, `set`, `scatter`, `line`
-- **Operators** — arithmetic, comparisons, `is`, `==`, `and` / `or` / `not`,
-  `in` / `not in`, `|` / `|=` (dict merge), `del`
+  `dict`, `set`, `tuple`, `sum`, `sorted`, `min`, `max`, `abs`, `scatter`, `line`
+- **Operators** — arithmetic, comparisons (incl. chained `a < b < c` and string
+  ordering), `is`, `==`, `and` / `or` / `not`, `in` / `not in`, `|` (dict merge,
+  set union) / `|=` (dict merge), `del`
 - **Iterators & functional** — `iter(x)` / `next(it)` (a stateful cursor you
   advance by hand); `map(fn, it)` / `filter(pred, it)` are lazy iterator objects;
   `reduce` is an eager fold
@@ -141,6 +142,8 @@ their *memory model*, not their full API:
 | `import threading as t` | `t.Thread` / `t.Lock`, `.start()` / `.join()`, `.acquire()` / `.release()` — threads share the heap and interleave on it; a held lock blocks the caller (the data race, made visible) |
 
 **Not in this version:** classes, `lambda`, `from`-imports, comprehensions,
+f-strings, tuple unpacking (`a, b = b, a`) and multi-value returns,
+`enumerate` / `zip`, slice assignment, `while`/`for`-`else`, `%`-formatting,
 keyword arguments (beyond `print`'s `sep=`/`end=`), real I/O, and full CPython
 semantics. The
 curriculum roadmap (re, datetime, pytz, requests, SQLAlchemy, pyodbc,
@@ -189,7 +192,7 @@ better.
   issue tracker's P0/P1/P2/P3 set (the number model, `UnboundLocalError`, in-place
   `+=`, stale container reprs, unhashable dict keys, ordered sets, the goal
   shortcuts, the missing memory-model levels, and the content corrections) came from
-  that review. It is the reason the simulator now matches CPython on 24 differential
+  that review. It is the reason the simulator now matches CPython on 36 differential
   cases and the course actually teaches what it claims to.
 - **@MelikaBahmanabadi** — for the real-learner bug reports (the level that would
   not advance, the indented code that would not run in the console, the script cell

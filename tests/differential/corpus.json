@@ -137,7 +137,7 @@
     "note": "int and float are separate types; 3.0 is a float, not int 3 (issue #12)",
     "source": "print(type(3.0))\nprint(3.0)",
     "expected": { "kind": "ok", "text": "<class 'float'>\n3.0" },
-    "expect": "drift"
+    "expect": "parity"
   },
   {
     "id": "list-mul-list-typeerror",
@@ -200,6 +200,55 @@
     "note": "the | operator unions two sets into a new set",
     "source": "a = {1, 2}\nb = {2, 3}\nprint(a | b)",
     "expected": { "kind": "ok", "text": "{1, 2, 3}" },
+    "expect": "parity"
+  },
+  {
+    "id": "type-class-reprs",
+    "note": "type() prints <class '...'>, CPython's display form (issue #12 drift closed)",
+    "source": "print(type(3))\nprint(type(3.0))\nprint(type('a'))\nprint(type([1]))\nprint(type((1,)))\nprint(type({1}))\nprint(type(None))\nprint(type(True))",
+    "expected": { "kind": "ok", "text": "<class 'int'>\n<class 'float'>\n<class 'str'>\n<class 'list'>\n<class 'tuple'>\n<class 'set'>\n<class 'NoneType'>\n<class 'bool'>" },
+    "expect": "parity"
+  },
+  {
+    "id": "chained-comparison",
+    "note": "a < b < c chains pairwise and short-circuits on the first false",
+    "source": "print(1 < 2 < 3)\nprint(1 < 3 < 2)\nprint(1 == 1 <= 1)",
+    "expected": { "kind": "ok", "text": "True\nFalse\nTrue" },
+    "expect": "parity"
+  },
+  {
+    "id": "str-ordering",
+    "note": "strings order lexicographically with < and >",
+    "source": "print('a' < 'b')\nprint('b' > 'a')\nprint('abc' < 'abd')",
+    "expected": { "kind": "ok", "text": "True\nTrue\nTrue" },
+    "expect": "parity"
+  },
+  {
+    "id": "not-in-operator",
+    "note": "`not in` membership, documented in the README subset",
+    "source": "print(1 not in [1, 2])\nprint(3 not in [1, 2])\nprint('z' not in 'abc')",
+    "expected": { "kind": "ok", "text": "False\nTrue\nTrue" },
+    "expect": "parity"
+  },
+  {
+    "id": "bool-is-int",
+    "note": "bool is an int subclass: True + True == 2, True == 1, -True == -1",
+    "source": "print(True + True)\nprint(True * 3)\nprint(-True)\nprint(True == 1)\nprint(False == 0)\nprint(True > False)",
+    "expected": { "kind": "ok", "text": "2\n3\n-1\nTrue\nTrue\nTrue" },
+    "expect": "parity"
+  },
+  {
+    "id": "int-float-equality",
+    "note": "int/float/bool share one numeric equality domain: 1 == 1.0",
+    "source": "print(1 == 1.0)\nprint(2 == 2.5)\nprint(1 in [1.0])",
+    "expected": { "kind": "ok", "text": "True\nFalse\nTrue" },
+    "expect": "parity"
+  },
+  {
+    "id": "str-builtin-result",
+    "note": "str(x) yields a real str: it concatenates and carries methods",
+    "source": "print('a' + str(1.0))\ns = str(5)\nprint(s + '!')\nprint(s.upper())",
+    "expected": { "kind": "ok", "text": "a1.0\n5!\n5" },
     "expect": "parity"
   }
 ]
