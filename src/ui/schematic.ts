@@ -257,7 +257,7 @@ export function renderSchematic(spec: SchematicSpec): string {
       `<path d="M0,0 L8,4 L0,8" fill="none" stroke="${COLORS.amber}" stroke-width="1.2"/></marker></defs>`,
   );
   if (spec.title) {
-    parts.push(svgText(layout.width / 2, 17, spec.title, COLORS.ink, 13, 'middle', 'Fraunces, Georgia, serif'));
+    parts.push(svgText(layout.width / 2, 17, spec.title, COLORS.ink, 13, 'middle', SANS));
   }
 
   const pos = new Map(layout.nodes.map((p) => [p.node.id, p]));

@@ -98,9 +98,12 @@ One accent (amber) owns *references*; teal owns *objects*. That split is the vis
 
 ### Typography
 
-- Display: `Fraunces` 600 — level titles, big numbers (golf)
-- Body / UI: `IBM Plex Sans` 400/500
-- Code: `IBM Plex Mono` 400/500 — REPL, object reprs, variable names
+learn-sql parity — no serif display face; everything rides the IBM Plex /
+Vazirmatn stack (`IBM Plex Sans`, `Vazirmatn`, system fallbacks):
+
+- Display / headings: `IBM Plex Sans` 600 — level titles, big numbers (golf)
+- Body / UI: `IBM Plex Sans` 400/500/600/700
+- Code: `IBM Plex Mono` 400/500/600/700 — REPL, object reprs, variable names
 
 Scale: 11 / 12 / 14 / 16 / 20 / 28 / 40. Line length in the brief ≤ 62ch.
 
